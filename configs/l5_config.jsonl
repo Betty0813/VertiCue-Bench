@@ -1,0 +1,330 @@
+{
+  "meta": {
+    "source_files_csv": "docs/metadata/files.csv",
+    "data_root": "data",
+    "description": "Calibrated L5 parameters based on CHM-NAIP dataset statistics."
+  },
+  "global": {
+    "T_range_by_land_cover": {
+      "shrubland": {
+        "T_low": 4.93,
+        "T_high": 6.566,
+        "q_low": 0.6,
+        "q_high": 0.8,
+        "n_samples": 4219
+      },
+      "water": {
+        "T_low": 0.129,
+        "T_high": 0.329,
+        "q_low": 0.5,
+        "q_high": 0.95,
+        "w_min_water": 0.2,
+        "T_high_cap": 1.0,
+        "n_samples": 101
+      },
+      "forest": {
+        "T_low": 8.013,
+        "T_high": 9.53,
+        "q_low": 0.6,
+        "q_high": 0.8,
+        "n_samples": 1845
+      }
+    },
+    "K_T": 11,
+    "P_HIGH": 0.8,
+    "P_LOW": 0.2,
+    "comparison_operator": ">",
+    "linspace_includes_end": true
+  },
+  "L5_1": {
+    "T_range": {
+      "forest": {
+        "T_low": 8.013,
+        "T_high": 9.53,
+        "q_low": 0.6,
+        "q_high": 0.8,
+        "n_samples": 1845
+      },
+      "shrubland": {
+        "T_low": 4.93,
+        "T_high": 6.566,
+        "q_low": 0.6,
+        "q_high": 0.8,
+        "n_samples": 4219
+      },
+      "water": {
+        "T_low": 0.129,
+        "T_high": 0.329,
+        "q_low": 0.5,
+        "q_high": 0.95,
+        "w_min_water": 0.2,
+        "T_high_cap": 1.0,
+        "n_samples": 101
+      }
+    },
+    "delta_in": 0.022834146022796625,
+    "delta_out": 0.022834146022796625,
+    "S_rgb": 0.9551516175270078
+  },
+  "L5_2": {
+    "valid_frac_rgb": 0.98,
+    "valid_frac_chm": 0.98,
+    "epsilon_mean": 2.0,
+    "epsilon_p95": 5.0,
+    "align_scales": [
+      4,
+      8,
+      16
+    ],
+    "P_win": 0.8,
+    "delta_align": 0.12,
+    "A_min": 0.1,
+    "align_score_impl": {
+      "structure_extractor": "gradient",
+      "correlation_type": "spearman"
+    }
+  },
+  "L5_3": {
+    "T_range": {
+      "forest": {
+        "T_low": 8.013,
+        "T_high": 9.53,
+        "q_low": 0.6,
+        "q_high": 0.8,
+        "n_samples": 1845
+      },
+      "shrubland": {
+        "T_low": 4.93,
+        "T_high": 6.566,
+        "q_low": 0.6,
+        "q_high": 0.8,
+        "n_samples": 4219
+      }
+    },
+    "K_T": 11,
+    "P_HIGH": 0.8,
+    "P_LOW": 0.2,
+    "S_rgb_pair": 0.93
+  },
+  "L5_4": {
+    "r_in": 30,
+    "R_out_min": 60,
+    "R_out_max": 85,
+    "K_R": 7,
+    "M_sep": 10,
+    "T_open": 0.692,
+    "T_shelter": 4.186,
+    "open_shelter_estimation": {
+      "q_open": 0.2,
+      "q_shelter": 0.8,
+      "n_samples": 10906
+    },
+    "water": {
+      "P_water_hard": 0.5,
+      "P_water_trap": 0.5,
+      "P_water_ok": 0.2,
+      "T_ndwi": [
+        0.17,
+        0.22,
+        0.27
+      ],
+      "t_nir": 0.29
+    },
+    "score_weights": {
+      "a": 1.0,
+      "b": 1.0,
+      "c": 1.0,
+      "d": 1.0,
+      "e": 1.0
+    },
+    "stability": {
+      "P_win": 0.6,
+      "delta_score": 0.25
+    }
+  },
+  "diagnostics": {
+    "step1_basic_stats": {
+      "n_total_chips": 10906,
+      "global_mean_h_min": 0.031027983874082565,
+      "global_mean_h_max": 14.302480697631836,
+      "global_p95_h_min": 0.03999999910593033,
+      "global_p95_h_max": 45.33250045776367
+    },
+    "step2_T_range_per_land_cover": {
+      "T_range_by_lc": {
+        "shrubland": {
+          "T_low": 4.93,
+          "T_high": 6.566,
+          "q_low": 0.6,
+          "q_high": 0.8,
+          "n_samples": 4219
+        },
+        "water": {
+          "T_low": 0.129,
+          "T_high": 0.329,
+          "q_low": 0.5,
+          "q_high": 0.95,
+          "w_min_water": 0.2,
+          "T_high_cap": 1.0,
+          "n_samples": 101
+        },
+        "forest": {
+          "T_low": 8.013,
+          "T_high": 9.53,
+          "q_low": 0.6,
+          "q_high": 0.8,
+          "n_samples": 1845
+        }
+      },
+      "implementation_fixed": {
+        "M_valid": "(naip_mask==1) AND (chm valid)",
+        "veg": "M_veg=(NDVI>t_veg), M=M_valid AND M_veg, quality |M|>=N_min and |M|/|M_valid|>=p_min",
+        "water": "M_w0=(NDWI>t_ndwi) AND (NDVI<t_ndvi_water) AND (NIR<t_nir_water), optional M_tex, quality N_min/p_min_water",
+        "water_quantiles": "Q50–Q95, w_min_water, T_high_cap; separation T_high(water)+margin < T_low(shrubland)",
+        "comparison_operator": ">",
+        "linspace_includes_end": true
+      },
+      "note": "T_range Only forest/shrubland/water Category III: Vegetation Category veg_mean_h、Water bodies water_mean_h，Quality threshold N_min/p_min(lc)，water Use Q50–Q95 Check with separation。"
+    },
+    "step3_K_T_P_HIGH_P_LOW": {
+      "K_T": 11,
+      "P_HIGH": 0.8,
+      "P_LOW": 0.2,
+      "note": "setting by document recommended value; script is incomplete L5-3 , so do not do full data drivers here. geo_score Further distribution check ambiguous Rate and Production, in L5-3 Entries in the configuration or follow-up process。"
+    },
+    "step4_delta_in_out": {
+      "delta_in": 0.022834146022796625,
+      "delta_out": 0.022834146022796625,
+      "data_driven": {
+        "n_samples": 200,
+        "delta_p50": 0.004169583320617676,
+        "delta_p95": 0.022834146022796625,
+        "delta_p99": 0.041416583061218246
+      },
+      "note": "δ By more mean_h Difference distribution P95 Mark。"
+    },
+    "step5_S_rgb_S_rgb_pair": {
+      "S_rgb": 0.9551516175270078,
+      "S_rgb_pair": 0.9751516175270079,
+      "data_driven": {
+        "histogram_impl": {
+          "bins": [
+            8,
+            8,
+            8
+          ],
+          "normalize": "L1",
+          "similarity": "cosine"
+        },
+        "n_random_pairs": 500,
+        "n_same_class_pairs": 495,
+        "sim_random_p99": 0.9451516175270078,
+        "sim_same_p90": 0.8180303096771241,
+        "sim_same_p95": 0.890680605173111,
+        "S_rgb": 0.9551516175270078,
+        "S_rgb_pair": 0.9751516175270079
+      },
+      "note": "By RGB Histogram（8×8×8）Random right./Sort of a cosine-synchronous distribution。"
+    },
+    "step6_L5_2_thresholds": {
+      "valid_frac_rgb": 0.98,
+      "valid_frac_chm": 0.98,
+      "epsilon_mean": 2.0,
+      "epsilon_p95": 5.0,
+      "P_win": 0.8,
+      "delta_align": 0.12,
+      "A_min": 0.1,
+      "align_scales": [
+        4,
+        8,
+        16
+      ],
+      "align_score_impl": {
+        "structure_extractor": "gradient",
+        "correlation_type": "spearman"
+      },
+      "note": "Current recommended value for document。ε_mean/ε_p95 and align_score Relevant threshold values need to be: L5-2 Combining in the typographic script align_score Distribution and swapped Number of candidates improved and the script remained intact。"
+    },
+    "step7_water_thresholds": {
+      "P_water_hard": 0.174,
+      "P_water_trap": 0.953,
+      "P_water_ok": 0.0,
+      "T_ndwi": [
+        0.17,
+        0.22,
+        0.27
+      ],
+      "t_nir": 0.29,
+      "data_driven": {
+        "grid_best_t_ndwi": 0.22,
+        "grid_best_t_nir": 0.29,
+        "n_water_chips": 100,
+        "n_nonwater_chips": 300,
+        "n_water_rois": 1500,
+        "n_nonwater_rois": 4455,
+        "nonwater_roi_p80": 0.0004192212964418593,
+        "nonwater_roi_p99": 0.12354032384845152,
+        "water_roi_p70": 0.9534035529004873,
+        "grid_scores_sample": [
+          {
+            "t_ndwi": 0.1,
+            "t_nir": 0.08,
+            "precision": 0.9916934271891309,
+            "score": 1.0592110025611232
+          },
+          {
+            "t_ndwi": 0.1,
+            "t_nir": 0.11,
+            "precision": 0.9908857333636926,
+            "score": 1.0908282356637802
+          },
+          {
+            "t_ndwi": 0.1,
+            "t_nir": 0.14,
+            "precision": 0.9895933015189692,
+            "score": 1.0979866190028615
+          },
+          {
+            "t_ndwi": 0.1,
+            "t_nir": 0.17,
+            "precision": 0.9878623745577919,
+            "score": 1.1007778848847118
+          },
+          {
+            "t_ndwi": 0.1,
+            "t_nir": 0.2,
+            "precision": 0.9863159050913796,
+            "score": 1.102406235443088
+          }
+        ]
+      },
+      "note": "By water-dominant vs non-water sample NDWI/NIR Grid search and random ROI It’s... water_frac_in Distribution Mark。"
+    },
+    "step8_L5_4_geometry_and_scores": {
+      "r_in": 30,
+      "R_out_min": 60,
+      "R_out_max": 85,
+      "K_R": 7,
+      "M_sep": 10,
+      "T_open_T_shelter": {
+        "T_open": 0.692,
+        "T_shelter": 4.186,
+        "q_open": 0.2,
+        "q_shelter": 0.8,
+        "n_samples": 10906
+      },
+      "score_weights": {
+        "a": 1.0,
+        "b": 1.0,
+        "c": 1.0,
+        "d": 1.0,
+        "e": 1.0
+      },
+      "stability": {
+        "P_win": 0.8,
+        "delta_score": 0.5
+      },
+      "note": "r_in/R_out/K_R/M_sep and P_win、Δ_score、Weight a–e Suggesting values for documents；T_open/T_shelter Pressed mean_h Marks the number of places. The weighting is agreed upon as a right after the reclassification, if required, in the context of the title or the follow-up process。"
+    }
+  }
+}

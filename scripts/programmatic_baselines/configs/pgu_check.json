@@ -1,0 +1,6 @@
+{
+  "method": "pgu_check",
+  "executor_type": "code",
+  "max_steps": 5,
+  "prompt_file": "prompts/pgu_check.md"
+}

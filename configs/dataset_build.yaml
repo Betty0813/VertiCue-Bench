@@ -1,0 +1,111 @@
+{
+  "version": "isprs_v1_20261124",
+  "seed": 20261124,
+  "parameters": "configs/l5_config.jsonl",
+  "parameters_sha256": "d473ad8f32a4300f81b79122b3c808fe481800a9b28e67411eb963b012b1b481",
+  "template": "configs/wildbench_qa_templates.json",
+  "data_root": "data",
+  "old_source_index": "docs/metadata/files.csv",
+  "upstream_index": "docs/metadata/epa54_source_index.csv",
+  "out_root": "outputs/dataset_builds",
+  "regions": {
+    "epa54": {
+      "name": "Central Corn Belt Plains",
+      "zone": 16,
+      "ecoregion": 54,
+      "bounds": [
+        450000,
+        4550000,
+        500000,
+        4600000
+      ],
+      "distance_km": 2973.8,
+      "archive_groups": [
+        458,
+        459
+      ]
+    },
+    "epa12": {
+      "name": "Snake River Plain",
+      "zone": 11,
+      "ecoregion": 12,
+      "bounds": [
+        600000,
+        4750000,
+        650000,
+        4800000
+      ],
+      "distance_km": 1037.3,
+      "archive_groups": [
+        475
+      ]
+    }
+  },
+  "region_order": [
+    "epa54",
+    "epa12"
+  ],
+  "source_cap_per_class": 500,
+  "pilot_sources_per_class": 30,
+  "include_crops": false,
+  "download_budget_bytes": 21474836480,
+  "download_timeout_s": 2400,
+  "range_download": {
+    "workers": 36,
+    "chunk_bytes": 8388608,
+    "naip_samples": 16,
+    "naip_sample_bytes": 33554432
+  },
+  "external_source_cap": 2,
+  "cf_source_cap": 4,
+  "external": {
+    "L1-1": 12,
+    "L2-3": 12,
+    "L3-2": 12,
+    "L4-1": 12,
+    "L5-1": 16,
+    "L5-2": 24,
+    "L5-3": 12
+  },
+  "external_sgf": {
+    "forest": 8,
+    "shrubland": 8
+  },
+  "external_cmd": {
+    "mature high-canopy forest": 8,
+    "young forest": 8,
+    "low-stature shrubland": 8
+  },
+  "counterfactual": {
+    "L5-1": {
+      "forest": 8,
+      "shrubland": 7
+    },
+    "L5-2": {
+      "mature high-canopy forest": 8,
+      "young forest": 7
+    },
+    "L5-3": {
+      "inner": 8,
+      "ring": 7
+    }
+  },
+  "edit": {
+    "max_abs_m": 6.0,
+    "max_area_relative_diff": 0.1,
+    "max_total_relative_diff": 0.25,
+    "feather_px": 8,
+    "chip_border_px": 16,
+    "max_new_saturated_fraction": 0.55
+  },
+  "sampling": {
+    "max_osp_scenes": 450,
+    "osp_attempts_per_scene": 60,
+    "candidate_grid_px": 9,
+    "max_combinations_per_target": 12000,
+    "leaf_pool_per_class": 50
+  },
+  "rendering": "native_aspect_v1",
+  "oracle_protocol": "matched_measurement_v1",
+  "oracle_decimals": 6
+}

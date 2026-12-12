@@ -1,0 +1,24 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "checkpoint": "Open_model/Qwen3.5-9B",
+  "base_url": "https://your-api-endpoint.example/v1",
+  "temperature": 0,
+  "presence_penalty": 1.5,
+  "max_tokens": 32768,
+  "enable_planning": false,
+  "enable_reflection": false,
+  "tool_budget": 12,
+  "timeout_sec": 120,
+  "input_dir": "eval/eval_data/VertiCueBench/raw",
+  "image_field": "previews",
+  "expected_tasks": 17,
+  "expected_samples": 1517,
+  "smoke_ids": [
+    "l1_3_0",
+    "l2_2_0",
+    "l3_2_0",
+    "l4_2_0",
+    "l5_3_0",
+    "l1_2_0"
+  ]
+}

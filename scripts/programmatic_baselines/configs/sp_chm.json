@@ -1,0 +1,6 @@
+{
+  "method": "sp_chm",
+  "executor_type": "single_pass",
+  "max_steps": 1,
+  "prompt_file": "prompts/sp_chm.md"
+}

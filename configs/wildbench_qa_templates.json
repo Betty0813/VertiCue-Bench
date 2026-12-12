@@ -1,0 +1,444 @@
+{
+  "L1-1": {
+    "zh": [
+      "Points A The height is most likely to fall into which area.？",
+      "Points A Which one should the height be?？",
+      "Points A High range is closer to which altitude below？",
+      "Please judge. A Which compartment does the height belong to?。",
+      "Points A The altitude is about which altitude.？",
+      "Read Point From Diagram A，Which option range is the highest height？",
+      "Points A The height is most likely to be in the range.？",
+      "Points A The height is more likely to be in the following categories:？",
+      "Please, be a good man. A Select the most suitable interval for the height。",
+      "Points A Which part of the given box is the most likely height?？"
+    ],
+    "en": [
+      "Which height interval does point A most likely fall into?",
+      "Which bin best matches the height at point A?",
+      "The height at point A is closest to which range?",
+      "Select the most probable height bin for point A.",
+      "Point A’s height most likely belongs to which interval?",
+      "Reading point A from the map, which option range fits best?",
+      "Which category interval best describes the height at point A?",
+      "Choose the bin that point A’s height most likely corresponds to.",
+      "Pick the interval that best matches point A’s height value.",
+      "Point A’s height is most likely in which of the provided bins?"
+    ]
+  },
+  "L1-2": {
+    "zh": [
+      "Points A is the height greater than {threshold_T} Mee.？",
+      "Points A Have you ever exceeded the height? {threshold_T} m？",
+      "Judgement: Point A is the height above {threshold_T} Mee.。",
+      "Points A is the height of the {threshold_T} Mee.？",
+      "Points A if the height exceeds the threshold {threshold_T} Mee.？",
+      "Please judge. A：Height > {threshold_T} m - Yeah?？",
+      "Points A is the height above {threshold_T} Yes./No）？",
+      "Points A is the height greater than {threshold_T}（Unit: Me）？",
+      "Points A is the height above {threshold_T} The threshold of rice.？",
+      "Points A is the height of {threshold_T} It’s above the rice.？"
+    ],
+    "en": [
+      "Is the height at point A greater than {threshold_T} meters?",
+      "Does point A’s height exceed {threshold_T} m?",
+      "True or false: point A is higher than {threshold_T} meters.",
+      "Is point A’s height strictly above {threshold_T} m?",
+      "Does point A pass the threshold of {threshold_T} meters?",
+      "Decide whether height(A) > {threshold_T} m (Yes/No).",
+      "Is point A higher than {threshold_T} meters (Yes/No)?",
+      "Is the height at point A greater than {threshold_T} (in meters)?",
+      "Is point A’s height above the {threshold_T}-meter cutoff?",
+      "Is point A’s height over {threshold_T} meters?"
+    ]
+  },
+  "L1-3": {
+    "zh": [
+      "Please, sir. A、B、C、D Four points in order of height from height to low。",
+      "Take it. A/B/C/D Four points, high to low.。",
+      "By height A、B、C、D Sort Descending。",
+      "Please give. A、B、C、D From the highest to the lowest order。",
+      "Four points. A、B、C、D Sort by height (high)→Low）。",
+      "Comparison A、B、C、D and output from high to low。",
+      "Yes, please. A、B、C、D High order at four: highest to lowest。",
+      "Press height to A、B、C、D Sorting from high to low。",
+      "Four points, please. A、B、C、D High descending sequence。",
+      "Will A、B、C、D Listed from height to low。"
+    ],
+    "en": [
+      "Rank points A, B, C, and D by height from highest to lowest.",
+      "Order A/B/C/D in descending height (highest → lowest).",
+      "Sort points A, B, C, D from tallest to shortest.",
+      "Provide the height order of A, B, C, D from high to low.",
+      "Compare the four points and list them from highest to lowest.",
+      "Arrange A, B, C, D by decreasing height.",
+      "Give the ranking of A, B, C, D based on height (high → low).",
+      "Sort A, B, C, D in descending order of height.",
+      "List A, B, C, D from the highest point to the lowest point.",
+      "Determine the height ranking for A, B, C, D (highest first)."
+    ]
+  },
+  "L1-4": {
+    "zh": [
+      "Points A With Point B The altitude is the closest to which area.？",
+      "A Point and B Which is the difference in height of the point?？",
+      "Please judge. |A−B| Which range is the difference in height?。",
+      "Points A Point B The altitude difference corresponds to which compartment.？",
+      "A、B Which area is the most likely to be the difference between the two points?？",
+      "Comparison A and B range of options？",
+      "Points A Relative B The altitude is closer to what range.？",
+      "A and B The difference in height is more likely to fall in which of the following areas:？",
+      "Please. A-B Select the most suitable range for the height difference。",
+      "Points A Point B The height margin is closer to which slot.？"
+    ],
+    "en": [
+      "Which interval best matches the height difference between points A and B?",
+      "Point A vs. point B: which bin is their height difference closest to?",
+      "Select the range that best fits |A−B| in height.",
+      "Which category best describes the height gap between A and B?",
+      "The height difference between A and B most likely falls into which interval?",
+      "Compare A and B: their height difference is closest to which option range?",
+      "Which range best matches the height difference of points A and B?",
+      "Choose the interval that the A–B height difference most likely belongs to.",
+      "Pick the best-matching bin for the height difference between A and B.",
+      "The height difference between A and B is closest to which bracket?"
+    ]
+  },
+  "L2-1": {
+    "zh": [
+      "region A It’s...{region_stat}Which one is more likely to be in the upper class?？",
+      "In the region A Internal，{region_stat}Which area is the most likely to fall?？",
+      "Please judge the area. A It’s...{region_stat}Which one’s the high-level sub?。",
+      "region A It’s...{region_stat}Which altitude is closer to the following?？",
+      "Regional A In the case of...，{region_stat}Which kind of blocks should be classified？",
+      "From region A Statistics{region_stat}Which one is the most likely?？",
+      "region A It’s...{region_stat}Which height is the most appropriate?？",
+      "Select the most likely area to contain A It’s...{region_stat}♪ The ♪。",
+      "region A It’s...{region_stat}Probably at which altitude of the compartment.？",
+      "region A It’s...{region_stat}More likely, which altitude range should we have?？"
+    ],
+    "en": [
+      "Which height bin does the {region_stat} of region A most likely fall into?",
+      "For region A, the {region_stat} is most likely in which interval?",
+      "Select the bin that best matches region A’s {region_stat}.",
+      "Region A’s {region_stat} is closest to which height range?",
+      "Which bracket best categorizes the {region_stat} computed over region A?",
+      "The {region_stat} of region A most likely belongs to which bin?",
+      "Choose the interval that most likely contains region A’s {region_stat}.",
+      "Into which height category should region A’s {region_stat} be placed?",
+      "Region A’s {region_stat} most probably lies in which height bin?",
+      "Which height interval best matches the {region_stat} for region A?"
+    ]
+  },
+  "L2-2": {
+    "zh": [
+      "In the region A medium, height greater than {threshold_T} Which option is the rice’s pixels more closely connected?？",
+      "region A Inner Satisfactory Height > {threshold_T} m The image ratio is the closest to the level.？",
+      "Please estimate the area. A Over medium altitude {threshold_T} What’s the coverage of rice?。",
+      "region A Li, height above {threshold_T} What’s the size of the rice more like?？",
+      "region A Medium Height > {threshold_T} Which is the most likely level of pixels in rice?？",
+      "Please judge: Area A Over-height {threshold_T} m Which one is the closer?？",
+      "In the region A，Satisfy h>{threshold_T} The ratio of pixels to the nearest area？",
+      "region A %1 above threshold {threshold_T} The ratio of the rice pixels is more likely to be the option.？",
+      "Estimated area A Inner {threshold_T} The mi’s image ratio. Pick the closest one.。",
+      "region A Medium height greater than {threshold_T} What percentage of the rice is closer to the pixels?？"
+    ],
+    "en": [
+      "In region A, which option best matches the fraction of pixels with height > {threshold_T} m?",
+      "For region A, the proportion of pixels where height exceeds {threshold_T} meters is closest to which choice?",
+      "Estimate the coverage in region A of pixels higher than {threshold_T} m—pick the closest range.",
+      "In region A, the area share with height > {threshold_T} m is closest to which option?",
+      "Which bin best fits the fraction of pixels in region A with h > {threshold_T} meters?",
+      "Choose the option closest to the proportion of region A above {threshold_T} m in height.",
+      "Within region A, the percentage of pixels with height greater than {threshold_T} m is closest to which range?",
+      "Select the closest category for the fraction of pixels in region A exceeding {threshold_T} meters.",
+      "Approximate the share of pixels in region A with height > {threshold_T} m and choose the nearest option.",
+      "In region A, which percentage range best matches pixels taller than {threshold_T} m?"
+    ]
+  },
+  "L2-3": {
+    "zh": [
+      "In the region A Inner, which quadrant is the most likely to be the highest point?？",
+      "region A Which side of the four-qualar is more likely to be the maximum height in there.？",
+      "Please judge: Area A Which is the limit of the maximum value?？",
+      "region A Which quadrant is the upper limit of the middle?？",
+      "In the region A Inside, where is the peak position more likely?？",
+      "Please select the area. A Quadrant of the highest point in the middle。",
+      "region A Which quadrant is the upper height in the upper limit?？",
+      "Area A The highest point is more likely to be on the left./upper right/lower left/Which Quadrant is lower right?。",
+      "region A Which quadrant is the most likely to be the highest position in the middle?？",
+      "In the region A Inside, the highest height is probably one of the four quadrants.？"
+    ],
+    "en": [
+      "Within region A, which quadrant is the highest point most likely located in?",
+      "In region A, the maximum-height point most likely falls in which quadrant?",
+      "Select the quadrant where the peak (highest point) in region A is most likely found.",
+      "Which quadrant of region A most likely contains the highest point?",
+      "In region A, where is the top-height location most likely— which quadrant?",
+      "Choose the quadrant that most likely includes region A’s highest point.",
+      "The highest-elevation point inside region A is most likely in which quadrant?",
+      "Identify the quadrant in region A where the maximum-height point is most likely located.",
+      "Which quadrant best describes the location of the highest point within region A?",
+      "In region A, the peak point is most likely in which of the four quadrants?"
+    ]
+  },
+  "L2-4": {
+    "zh": [
+      "Comparative area A Region B：Which area?{region_stat}More{compare_type}？",
+      "In the region A With regions B Which one?{region_stat}More{compare_type}？",
+      "Please compare. A、B Two regions：{region_stat}More{compare_type}Which one is it?？",
+      "region A Region B Which area, by comparison?{region_stat}More{compare_type}？",
+      "Yes. A and B Which area is between the two?{region_stat}Up{compare_type}？",
+      "Comparative area A/B：Which side?{region_stat}More{compare_type}？",
+      "region A and B It’s...{region_stat}Compare: Which is more{compare_type}？",
+      "Compare two regions：{region_stat}More{compare_type}It’s the area. A It’s still a regional area. B？",
+      "Please judge.：A、B In two regions，{region_stat}More{compare_type}Which area is it?？",
+      "In the region A Region B Selected one:{region_stat}More{compare_type}。"
+    ],
+    "en": [
+      "Comparing regions A and B, which region has a {region_stat} that is {compare_type}?",
+      "Between region A and region B, whose {region_stat} is {compare_type}?",
+      "Compare A vs. B: which region’s {region_stat} is {compare_type}?",
+      "Which region, A or B, has the {region_stat} that is {compare_type}?",
+      "For regions A and B, which one is {compare_type} in terms of {region_stat}?",
+      "A/B comparison: which side has a {compare_type} {region_stat}?",
+      "Which region shows a {compare_type} {region_stat}, A or B?",
+      "Decide whether region A or region B has the {compare_type} {region_stat}.",
+      "Pick the region whose {region_stat} is {compare_type} when comparing A and B.",
+      "Between A and B, select the region with the {compare_type} {region_stat}."
+    ]
+  },
+  "L3-1": {
+    "zh": [
+      "By {structure_type} The main Quadrant for the target structure.？",
+      "{structure_type} Which quadrant is the more focused of this target structure in the map?？",
+      "Please judge. {structure_type} Which one of the four quadrants is more likely to be the dominant position.。",
+      "From the overall distribution,，{structure_type} What is it that’s happening?？",
+      "Figure {structure_type} What is the Quadrant of the main space position?？",
+      "Please choose. {structure_type} The most likely quadrant in the picture。",
+      "Objective structure {structure_type} Which is the main condensation quadrant?？",
+      "{structure_type} The core area is more likely to be located at which quadrant as a target structure？",
+      "Please locate.：{structure_type} The main distribution is on the left./upper right/lower left/Which Quadrant is lower right?？",
+      "Full picture.，{structure_type} The main position is more likely to be at which quadrant.？"
+    ],
+    "en": [
+      "For the target structure {structure_type}, which quadrant does it mainly lie in?",
+      "Where is {structure_type} most concentrated— which quadrant?",
+      "Which quadrant most likely contains the dominant location of {structure_type}?",
+      "Overall, in which quadrant does {structure_type} primarily appear?",
+      "Which quadrant best captures the main spatial location of {structure_type}?",
+      "Select the quadrant where {structure_type} is most likely located.",
+      "The main cluster of {structure_type} is in which quadrant?",
+      "For {structure_type}, which quadrant most likely contains its core area?",
+      "Locate {structure_type}: which of the four quadrants contains it the most?",
+      "Across the whole image, {structure_type} mainly falls in which quadrant?"
+    ]
+  },
+  "L3-2": {
+    "zh": [
+      "Along {trend_direction} In the direction of the map, which of the top trends is closer?？",
+      "From {trend_direction} The overall altitude is more like rising./decreasing/No obvious change of kind.？",
+      "And you can judge: the map is... {trend_direction} What’s the high trend in direction?？",
+      "Along {trend_direction}，The height is up, down or essentially the same.？",
+      "From {trend_direction} Look, the pattern is more highly dynamic than the other options.？",
+      "Please select: {trend_direction} In the direction of which of the most consistent trends is the high overall trend.。",
+      "Overall, along the way. {trend_direction} The high trend is more like what?？",
+      "Find out the way it goes. {trend_direction} Overall high (up)/decreasing/no clear change）。",
+      "From {trend_direction} Direction assessment, what is the high global trend?？",
+      "Along {trend_direction} What trend is the direction closer to?？"
+    ],
+    "en": [
+      "Along the {trend_direction} direction, which global height trend best fits the image?",
+      "Looking from {trend_direction}, is the overall height increasing, decreasing, or roughly unchanged?",
+      "Decide the height trend along {trend_direction}: rise, fall, or no clear change.",
+      "Along {trend_direction}, does height generally go up, go down, or stay about the same?",
+      "From the {trend_direction} direction, which option best describes the overall trend?",
+      "Choose the best match for the global height trend along {trend_direction}.",
+      "Overall, along {trend_direction}, which trend is most consistent with the map?",
+      "Assess the image: along {trend_direction}, is the trend upward, downward, or flat?",
+      "In the {trend_direction} direction, what is the dominant global height trend?",
+      "Which trend best describes height changes along {trend_direction}?"
+    ]
+  },
+  "L3-3": {
+    "zh": [
+      "{structure_type} Which one of the four quadrants is the largest?？",
+      "Four quadrants.：{structure_type} Which quadrant is the most frequent?？",
+      "Please judge.：{structure_type} Which quadrant is the highest.？",
+      "{structure_type} Which quadrant is the most dominant in the four-qualars.？",
+      "Just... {structure_type} Which quadrant contains the largest proportion？",
+      "{structure_type} In which quadrant are the pixels?/Largest number of points？",
+      "Please choose. {structure_type} Maximum Quadrant for Coverage。",
+      "In four quadrants.，{structure_type} Mainly concentrated on which quadrant (largest share)）？",
+      "{structure_type} Which of the four quadrants of the picture is the most?“More”？",
+      "Please choose.：{structure_type} Which is the biggest quadrant?？"
+    ],
+    "en": [
+      "Across the four quadrants, which quadrant has the largest share of {structure_type} pixels?",
+      "Which quadrant contains the highest proportion of {structure_type}?",
+      "Decide where {structure_type} is most prevalent: which quadrant has the greatest share?",
+      "In which quadrant does {structure_type} dominate by proportion?",
+      "For {structure_type}, which quadrant holds the largest fraction?",
+      "Which quadrant has the biggest percentage of {structure_type} pixels/points?",
+      "Select the quadrant with the maximum coverage of {structure_type}.",
+      "Among the four quadrants, where is {structure_type} most concentrated by share?",
+      "Which quadrant contains the most {structure_type} overall (largest proportion)?",
+      "Pick the quadrant where {structure_type} accounts for the greatest share."
+    ]
+  },
+  "L4-1": {
+    "zh": [
+      "Yes. RGB Which of the four candidate regions is the given region? CHM The geometry pattern is the same.？",
+      "Please. RGB It’s... A/B/C/D Four bucks to pick with CHM Crop the most suitable piece of a block。",
+      "Which one? RGB Area at height/The most visible pattern of structure CHM？",
+      "Done. CHM Crop Blocks，RGB Which candidate region corresponds to the geometry distribution？",
+      "Yes. RGB Which one of the candidate regions? CHM The space height is the same.？",
+      "From RGB Four candidates: which geometry is the same as CHM It’s the perfect match.？",
+      "Contrast CHM Height mode of the，RGB Which of these areas is most likely the corresponding area？",
+      "CHM The geometry of the display is more likely to match. RGB Which candidate area?？",
+      "RGB Which of the four candidate regions is the height pattern with CHM Best-case scenario.？",
+      "Please choose. RGB Centre CHM Crop the area that best matches the geometry of the block。"
+    ],
+    "en": [
+      "Among the four RGB candidate regions, which one best matches the geometric pattern of the given CHM crop?",
+      "Choose the RGB region (A/B/C/D) that most closely corresponds to the shown CHM patch.",
+      "Which RGB candidate region has a height/structure pattern most consistent with the CHM?",
+      "Given the CHM crop, which RGB region aligns best in geometric distribution?",
+      "In the RGB candidates, which region’s spatial height texture matches the CHM most?",
+      "Select the RGB region whose geometry best agrees with the CHM patch.",
+      "Based on the CHM height pattern, which RGB region is the most likely correspondence?",
+      "The geometric structure in the CHM most likely corresponds to which RGB candidate region?",
+      "Which RGB candidate region is most consistent with the CHM’s height pattern?",
+      "Pick the RGB region that best matches the CHM crop in geometric pattern."
+    ]
+  },
+  "L4-2": {
+    "zh": [
+      "Which one? CHM Geometric mode of crop blocks with RGB Best common area for the hit？",
+      "Contrast RGB Four in the area. CHM Which one of the candidates is the best match?？",
+      "RGB Box area corresponding to CHM Which candidate is more likely?？",
+      "Four. CHM Which one of the clips? RGB The region’s highest-level structure is the same.？",
+      "Please select the RGB The most geometrical form of the medium zone is the same. CHM Crop Blocks。",
+      "Done. RGB - The area. Which one? CHM The candidate block is in geometry/The most consistent pattern on height？",
+      "Which one? CHM Crop blocks most likely with RGB Regional equivalents？",
+      "Four. CHM：Which one is the closest? RGB region？",
+      "RGB ♪ Where is the area with which ♪ CHM The candidate matches the geometry pattern best.？",
+      "Please. CHM Four candidates selected and RGB The most consistent one in the region.。"
+    ],
+    "en": [
+      "Which CHM crop best matches the geometric pattern of region marked in the RGB image?",
+      "Given RGB region, which of the four CHM candidates matches it best?",
+      "Which CHM candidate is most likely paired with the boxed region in RGB?",
+      "Among the CHM crops, which one aligns best with RGB region in height structure?",
+      "Select the CHM patch whose geometry best corresponds to RGB region.",
+      "For the given RGB region, which CHM candidate is most consistent in geometric/height pattern?",
+      "Which CHM crop is the most likely counterpart of RGB region?",
+      "Compare the four CHM patches: which height distribution best matches RGB region?",
+      "RGB region matches which CHM candidate most closely in geometric pattern?",
+      "Pick the CHM candidate that best aligns with RGB region."
+    ]
+  },
+  "L4-3": {
+    "zh": [
+      "Two candidates. CHM Which one is more likely to be with the given RGB Correct pairing？",
+      "Give me a card. RGB，Two. CHM Which one of these is more like the real match.？",
+      "Make your mark: Left side. CHM With Right CHM Which one of them is more likely to match that? RGB？",
+      "Which one? CHM It fits this one better. RGB Geometry/Height Mode？",
+      "In two candidates. CHM Which one of you is more likely to be with RGB Form the right pair？",
+      "Contrast RGB The texture structure. Which one? CHM The candidate is probably the right one.？",
+      "Please choose with that RGB More consistent. CHM candidate。",
+      "Which one? CHM With a given RGB The space height structure is more consistent.？",
+      "Left./Two right. CHM Which one of them is more likely to be the one. RGB The corresponding CHM？",
+      "Two please. CHM Can you imagine a candidate for election? RGB Matching one。"
+    ],
+    "en": [
+      "Which of the two candidate CHMs is more likely to be correctly paired with the given RGB image?",
+      "Given an RGB image, which CHM (left or right) is more likely its true match?",
+      "Decide which candidate CHM better matches the RGB: left or right.",
+      "Which CHM is more consistent with the geometry/height pattern implied by the RGB image?",
+      "Between the two CHM candidates, which one is more likely the correct pair for the RGB?",
+      "Comparing the two CHMs, which one better aligns with the RGB’s spatial structure?",
+      "Select the CHM (left/right) that is more consistent with the given RGB.",
+      "Which candidate CHM best matches the RGB in terms of spatial height structure?",
+      "Among the left and right CHMs, which is more likely the corresponding CHM for this RGB?",
+      "Choose the CHM candidate that is more likely to match the given RGB image."
+    ]
+  },
+  "L5-1": {
+    "zh": [
+      "In four candidate regions, the selection is met simultaneously：① Textures are more like that. {target}；② Average height is at {T_range_m} Midway. Region。",
+      "Selection of regions with double conditions from four candidates：{target} Texture Characteristics + The average height is down. {T_range_m} m。",
+      "Please select a candidate region so that it can be presented. {target} texture, and the height of the average {T_range_m} Between rice and rice.。",
+      "Yes. A/B/C/D Which one of the four areas matches? {target} Syntax Appearance and {T_range_m} High-level constraint？",
+      "Find simultaneously satisfied: texture is {target} And the average height is on {T_range_m} m Internal Candidate regions。",
+      "Four candidate regions, the textures are selected. {target} and the mean height is {T_range_m} The one in the rice area.。",
+      "Please choose among the four candidates.：{target} Texture Characteristics + Average height ∈ {T_range_m}（Mee.）。",
+      "Which of the four regions matches {target} texture features that satisfy the average height range {T_range_m}？",
+      "Select the four candidate regions to satisfy both semantics.({target}) And Geometry (Mean Height {T_range_m} m) Region。",
+      "Please select the region to meet the joint constraints: {target}，And the average height is at {T_range_m} Mee.。"
+    ],
+    "en": [
+      "Among the four candidates, select the region that satisfies both: (1) texture resembles {target}; (2) mean height lies within {T_range_m} meters.",
+      "Choose the candidate region that meets the two constraints: {target}-like texture and mean height in {T_range_m} m.",
+      "Pick the region that both looks like {target} in texture and has mean height within {T_range_m} meters.",
+      "Which of the four regions satisfies {target} appearance and the height constraint {T_range_m} m at the same time?",
+      "Find the candidate region whose texture matches {target} and whose mean height falls in {T_range_m} meters.",
+      "Select the region that jointly matches {target} semantics (texture) and mean height ∈ {T_range_m} m.",
+      "From the four options, choose the one with {target}-like texture and mean height within {T_range_m}.",
+      "Which candidate region both resembles {target} and has its mean height in {T_range_m} meters?",
+      "Choose the region that meets the combined semantic ({target}) and geometric (mean height {T_range_m} m) constraints.",
+      "Select the only region that simultaneously matches {target} texture cues and the mean-height range {T_range_m} m."
+    ]
+  },
+  "L5-2": {
+    "zh": [
+      "Which of the two candidate regions is more likely to respond {target}？",
+      "Please choose between the two candidates more like them. {target} That one.。",
+      "Which one is more likely to belong to than the two candidates. {target}？",
+      "Which one of the two candidates would fit better? {target} Characteristics of the？",
+      "Which of these two candidates is more likely to be {target}？",
+      "And you can judge: which of the two candidates is more like {target}？",
+      "Which one of the two candidates is more likely to indicate {target}？",
+      "Please choose a more likely response. {target} Candidates for election。",
+      "Pick one of the two candidates: it’s more likely. {target}。",
+      "Which of these two candidates is more likely to represent {target} The scene.？"
+    ],
+    "en": [
+      "Between the two candidates, which one is more likely to correspond to {target}?",
+      "Pick the candidate that is more likely to be {target}.",
+      "Compare the two candidates: which one most likely belongs to {target}?",
+      "Which candidate better matches the characteristics of {target}?",
+      "Among the two options, which one is more likely {target}?",
+      "Decide which of the two candidates is more consistent with {target}.",
+      "Between the two candidates, which one is more likely to represent {target}?",
+      "Select the candidate that most likely corresponds to {target}.",
+      "Choose one of the two candidates: it is more likely {target}.",
+      "Which of the two candidates is more likely the {target} scene?"
+    ]
+  },
+  "L5-3": {
+    "zh": [
+      "Yes. A/B/C Of the three candidates, the best-fit camp was selected: the inner circle could not be water; the inner circle should be as open as possible; the surroundings should be covered by trees or bush belts.。",
+      "Please choose the best camp.（A/B/C）：Avoid the water, the inner circle is wide and flat, and there’s a certain barrier around.。",
+      "From A、B、C Select the most suitable camping point: the inner circle is not water; the inner circle is low and flat; the outer circle is covered./Asylum。",
+      "Three camps. A/B/C Which one of them is satisfied at the same time: not on the surface, open inside, nearby with trees./Shrub cover.？",
+      "Select Best Camp（A/B/C）：The inner circle is open and non-water, as wide as possible, and has a perimeter barrier.。",
+      "Please. A/B/C Selection of the best-fit camping location: water-save, open inner circle; surrounded by a barrier structure。",
+      "A/B/C Three candidates for the camps, the most suitable: non-water, open inner circle; forest in the vicinity/The bushes provide cover.。",
+      "From A、B、C Select the best camps: the inner circle must be open and not water; as flat as possible; close by.。",
+      "Yes. A/B/C Which of the three candidates is best suited to serve as a camp (water avoidance, open access, attachments covered)）？",
+      "Please choose. A/B/C Most desirable camps: inner circle is not surface; internal space is as open as possible; surroundings are forests or shrub belts。"
+    ],
+    "en": [
+      "Choose the best campsite among A/B/C: the inner circle must not be water; it should be as open/flat as possible; nearby shelter (trees/shrubs) is preferred.",
+      "Select the optimal campsite (A/B/C): avoid water in the inner circle, keep it open and flat, and ensure some surrounding shelter.",
+      "From A, B, C, pick the most suitable camp spot: inner area is non-water; open and low inside; with nearby shelter belt.",
+      "Which campsite among A/B/C satisfies all: not on water, open inner area, and nearby tree/shrub shelter?",
+      "Choose the best camp location (A/B/C): inner circle is campable and not water, as open as possible, with surrounding cover.",
+      "Pick the most suitable campsite from A/B/C: avoid water, maximize openness in the inner circle, and have nearby shelter structures.",
+      "Among A/B/C, choose the best campsite: non-water inner circle, open interior, and nearby trees/shrubs for shelter.",
+      "Select the best of A, B, C: the inner circle must be campable (not water), relatively flat/open, with nearby cover.",
+      "Which of A/B/C is most suitable as a campsite (avoid water, open inside, sheltered nearby)?",
+      "Choose the ideal campsite among A/B/C: inner circle is not water, as open as possible, with a nearby shelter belt."
+    ]
+  }
+}

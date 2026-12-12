@@ -1,0 +1,12 @@
+{
+  "version": "isprs_clean_v3_20261124",
+  "external_parent": "isprs_external_v2_20261124",
+  "cf_parent": "isprs_v1_20261124",
+  "external_config": "configs/external_v2.yaml",
+  "seed": 20261124,
+  "require_full_chm": true,
+  "remove_question_text": " (NDVI greater than 0.20)",
+  "l5_pool_per_target": 900,
+  "osp_pool": 180,
+  "cf_attempts_per_task": 25000
+}

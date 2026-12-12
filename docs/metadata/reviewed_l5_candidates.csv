@@ -1,0 +1,819 @@
+question_id,task,candidate_id,final_gt,audited_candidate_land_cover,audited_mean_height_m,audited_water_fraction,semantic_after,geometry_after,class_after,deviation_field,deviation_after,question_excluded_in_sensitivity
+l5_1_0,L5-1,A,B,shrubland,1.115305781364441,,False,failed,Neither,display_distance_m,6.884694218635559,False
+l5_1_0,L5-1,B,B,forest,8.051159,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_0,L5-1,C,B,forest,6.163354,,True,failed,Semantic Only,display_distance_m,1.836646,False
+l5_1_0,L5-1,D,B,shrubland,8.399857,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_1,L5-1,A,B,shrubland,3.038486,,True,failed,Semantic Only,display_distance_m,1.9615140000000002,False
+l5_1_1,L5-1,B,B,shrubland,5.322827,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_1,L5-1,C,B,forest,7.281999,,False,failed,Neither,display_distance_m,0.7819989999999999,False
+l5_1_1,L5-1,D,B,forest,5.476809,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_2,L5-1,A,B,shrubland,7.565161,,True,failed,Semantic Only,display_distance_m,1.0651609999999998,False
+l5_1_2,L5-1,B,B,shrubland,5.398926,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_2,L5-1,C,B,shrubland,2.869093,,True,failed,Semantic Only,display_distance_m,2.130907,False
+l5_1_2,L5-1,D,B,shrubland,3.640006,,True,failed,Semantic Only,display_distance_m,1.359994,False
+l5_1_3,L5-1,A,C,shrubland,2.8240880966186523,,False,failed,Neither,display_distance_m,5.175911903381348,False
+l5_1_3,L5-1,B,C,shrubland,8.961117,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_3,L5-1,C,C,forest,8.329156,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_3,L5-1,D,C,forest,11.883252,,True,failed,Semantic Only,display_distance_m,2.3832520000000006,False
+l5_1_4,L5-1,A,C,forest,11.799321,,False,failed,Neither,display_distance_m,5.299321000000001,False
+l5_1_4,L5-1,B,C,forest,3.816823,,False,failed,Neither,display_distance_m,1.1831770000000001,False
+l5_1_4,L5-1,C,C,shrubland,5.330857,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_4,L5-1,D,C,forest,7.402064800262451,,False,failed,Neither,display_distance_m,0.9020648002624512,False
+l5_1_5,L5-1,A,C,shrubland,2.063183,,False,failed,Neither,display_distance_m,5.936817,False
+l5_1_5,L5-1,B,C,shrubland,4.661165,,False,failed,Neither,display_distance_m,3.3388350000000004,False
+l5_1_5,L5-1,C,C,forest,8.161272,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_5,L5-1,D,C,forest,7.655952,,True,failed,Semantic Only,display_distance_m,0.3440479999999999,False
+l5_1_6,L5-1,A,A,forest,8.613418,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_6,L5-1,B,A,shrubland,6.830184,,False,failed,Neither,display_distance_m,1.169816,False
+l5_1_6,L5-1,C,A,forest,10.852802,,True,failed,Semantic Only,display_distance_m,1.3528020000000005,False
+l5_1_6,L5-1,D,A,shrubland,5.695164,,False,failed,Neither,display_distance_m,2.304836,False
+l5_1_7,L5-1,A,A,forest,8.208734,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_7,L5-1,B,A,shrubland,4.952077,,False,failed,Neither,display_distance_m,3.047923,False
+l5_1_7,L5-1,C,A,forest,10.293117,,True,failed,Semantic Only,display_distance_m,0.7931170000000005,False
+l5_1_7,L5-1,D,A,shrubland,4.017398,,False,failed,Neither,display_distance_m,3.982602,False
+l5_1_8,L5-1,A,B,forest,9.054547,,False,failed,Neither,display_distance_m,2.5545469999999995,False
+l5_1_8,L5-1,B,B,shrubland,4.961305,,True,satisfied,Correct,display_distance_m,0.0386949999999997,False
+l5_1_8,L5-1,C,B,shrubland,1.154482,,True,failed,Semantic Only,display_distance_m,3.845518,False
+l5_1_8,L5-1,D,B,shrubland,4.36184,,True,failed,Semantic Only,display_distance_m,0.6381600000000001,False
+l5_1_9,L5-1,A,C,shrubland,3.377626,,False,failed,Neither,display_distance_m,4.622374000000001,False
+l5_1_9,L5-1,B,C,shrubland,2.606762,,False,failed,Neither,display_distance_m,5.393238,False
+l5_1_9,L5-1,C,C,forest,8.27819,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_9,L5-1,D,C,forest,4.544899,,True,failed,Semantic Only,display_distance_m,3.455101,False
+l5_1_10,L5-1,A,B,shrubland,3.753523,,True,failed,Semantic Only,display_distance_m,1.246477,False
+l5_1_10,L5-1,B,B,shrubland,5.799408,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_10,L5-1,C,B,forest,6.885113716125488,,False,failed,Neither,display_distance_m,0.3851137161254883,False
+l5_1_10,L5-1,D,B,shrubland,4.64959,,True,failed,Semantic Only,display_distance_m,0.3504100000000001,False
+l5_1_11,L5-1,A,D,forest,3.796247,,False,failed,Neither,display_distance_m,1.2037529999999999,False
+l5_1_11,L5-1,B,D,shrubland,1.181906,,True,failed,Semantic Only,display_distance_m,3.8180940000000003,False
+l5_1_11,L5-1,C,D,forest,7.834254,,False,failed,Neither,display_distance_m,1.3342539999999996,False
+l5_1_11,L5-1,D,D,shrubland,6.117379,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_12,L5-1,A,A,forest,9.162689,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_12,L5-1,B,A,shrubland,1.18678,,False,failed,Neither,display_distance_m,6.81322,False
+l5_1_12,L5-1,C,A,forest,7.256105,,True,failed,Semantic Only,display_distance_m,0.7438950000000002,False
+l5_1_12,L5-1,D,A,shrubland,2.078007936477661,,False,failed,Neither,display_distance_m,5.921992063522339,False
+l5_1_13,L5-1,A,C,shrubland,5.411849,,False,failed,Neither,display_distance_m,2.588151,False
+l5_1_13,L5-1,B,C,shrubland,6.56773,,False,failed,Neither,display_distance_m,1.43227,False
+l5_1_13,L5-1,C,C,forest,8.96729,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_13,L5-1,D,C,forest,6.587399,,True,failed,Semantic Only,display_distance_m,1.4126010000000004,False
+l5_1_14,L5-1,A,A,shrubland,5.443871,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_14,L5-1,B,A,forest,3.5536158084869385,,False,failed,Neither,display_distance_m,1.4463841915130615,False
+l5_1_14,L5-1,C,A,shrubland,3.413902,,True,failed,Semantic Only,display_distance_m,1.5860979999999998,False
+l5_1_14,L5-1,D,A,shrubland,0.682968,,True,failed,Semantic Only,display_distance_m,4.317032,False
+l5_1_15,L5-1,A,D,forest,9.530137,,True,failed,Semantic Only,display_distance_m,0.03013699999999986,False
+l5_1_15,L5-1,B,D,shrubland,4.454954,,False,failed,Neither,display_distance_m,3.545046,False
+l5_1_15,L5-1,C,D,forest,5.820181846618652,,True,failed,Semantic Only,display_distance_m,2.1798181533813477,False
+l5_1_15,L5-1,D,D,forest,8.102871,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_16,L5-1,A,A,forest,8.440899,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_16,L5-1,B,A,forest,4.942253589630127,,True,failed,Semantic Only,display_distance_m,3.057746410369873,False
+l5_1_16,L5-1,C,A,forest,12.730636,,True,failed,Semantic Only,display_distance_m,3.2306360000000005,False
+l5_1_16,L5-1,D,A,forest,7.447673,,True,failed,Semantic Only,display_distance_m,0.552327,False
+l5_1_17,L5-1,A,C,forest,6.342364,,True,failed,Semantic Only,display_distance_m,1.657636,False
+l5_1_17,L5-1,B,C,shrubland,7.268017,,False,failed,Neither,display_distance_m,0.7319829999999996,False
+l5_1_17,L5-1,C,C,forest,8.299913,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_17,L5-1,D,C,shrubland,2.684328,,False,failed,Neither,display_distance_m,5.315672,False
+l5_1_18,L5-1,A,D,shrubland,3.849938,,False,failed,Neither,display_distance_m,4.150062,True
+l5_1_18,L5-1,B,D,forest,5.891788,,True,failed,Semantic Only,display_distance_m,2.108212,True
+l5_1_18,L5-1,C,D,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_18,L5-1,D,D,forest,8.203677,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_19,L5-1,A,D,barren,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_19,L5-1,B,D,shrubland,4.818524,,False,failed,Neither,display_distance_m,3.181476,True
+l5_1_19,L5-1,C,D,forest,6.936343,,True,failed,Semantic Only,display_distance_m,1.063657,True
+l5_1_19,L5-1,D,D,forest,9.444961,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_20,L5-1,A,D,shrubland,1.505317,,True,failed,Semantic Only,display_distance_m,3.494683,True
+l5_1_20,L5-1,B,D,cultivated_crop,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_20,L5-1,C,D,shrubland,3.92197,,True,failed,Semantic Only,display_distance_m,1.07803,True
+l5_1_20,L5-1,D,D,shrubland,5.095947,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_21,L5-1,A,D,shrubland,8.409513,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_21,L5-1,B,D,forest,9.912766,,True,failed,Semantic Only,display_distance_m,0.4127659999999995,False
+l5_1_21,L5-1,C,D,shrubland,2.622971,,False,failed,Neither,display_distance_m,5.377029,False
+l5_1_21,L5-1,D,D,forest,8.848436,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_22,L5-1,A,B,shrubland,6.127183,,False,failed,Neither,display_distance_m,1.8728170000000004,False
+l5_1_22,L5-1,B,B,forest,8.681173,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_22,L5-1,C,B,forest,7.462839,,True,failed,Semantic Only,display_distance_m,0.5371610000000002,False
+l5_1_22,L5-1,D,B,shrubland,7.379403,,False,failed,Neither,display_distance_m,0.6205970000000001,False
+l5_1_23,L5-1,A,B,shrubland,2.668474,,True,failed,Semantic Only,display_distance_m,2.331526,False
+l5_1_23,L5-1,B,B,shrubland,5.16231,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_23,L5-1,C,B,shrubland,4.017519,,True,failed,Semantic Only,display_distance_m,0.9824809999999999,False
+l5_1_23,L5-1,D,B,forest,10.519171,,False,failed,Neither,display_distance_m,4.019171,False
+l5_1_24,L5-1,A,D,shrubland,7.055074,,True,failed,Semantic Only,display_distance_m,0.5550740000000003,False
+l5_1_24,L5-1,B,D,shrubland,6.993701,,True,failed,Semantic Only,display_distance_m,0.4937009999999997,False
+l5_1_24,L5-1,C,D,shrubland,4.134635925292969,,True,failed,Semantic Only,display_distance_m,0.8653640747070312,False
+l5_1_24,L5-1,D,D,shrubland,5.038714,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_25,L5-1,A,D,forest,5.023504,,True,failed,Semantic Only,display_distance_m,2.976496,True
+l5_1_25,L5-1,B,D,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_25,L5-1,C,D,shrubland,2.283714,,False,failed,Neither,display_distance_m,5.716286,True
+l5_1_25,L5-1,D,D,forest,9.156592,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_26,L5-1,A,C,shrubland,5.46113,,False,failed,Neither,display_distance_m,2.53887,False
+l5_1_26,L5-1,B,C,forest,5.86662,,True,failed,Semantic Only,display_distance_m,2.13338,False
+l5_1_26,L5-1,C,C,forest,9.058495,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_26,L5-1,D,C,shrubland,6.285967,,False,failed,Neither,display_distance_m,1.7140329999999997,False
+l5_1_27,L5-1,A,D,shrubland,2.7913243770599365,,False,failed,Neither,display_distance_m,5.2086756229400635,False
+l5_1_27,L5-1,B,D,shrubland,1.6999439001083374,,False,failed,Neither,display_distance_m,6.300056099891663,False
+l5_1_27,L5-1,C,D,forest,2.630566,,True,failed,Semantic Only,display_distance_m,5.369434,False
+l5_1_27,L5-1,D,D,forest,9.438393,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_28,L5-1,A,B,shrubland,4.651497,,False,failed,Neither,display_distance_m,3.348503,False
+l5_1_28,L5-1,B,B,forest,8.189346,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_28,L5-1,C,B,shrubland,1.628579,,False,failed,Neither,display_distance_m,6.371421,False
+l5_1_28,L5-1,D,B,forest,12.615121,,True,failed,Semantic Only,display_distance_m,3.1151210000000003,False
+l5_1_29,L5-1,A,B,forest,3.836822271347046,,True,failed,Semantic Only,display_distance_m,4.163177728652954,False
+l5_1_29,L5-1,B,B,forest,8.928476,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_29,L5-1,C,B,forest,3.825363,,True,failed,Semantic Only,display_distance_m,4.174637000000001,False
+l5_1_29,L5-1,D,B,shrubland,2.3464341163635254,,False,failed,Neither,display_distance_m,5.653565883636475,False
+l5_1_30,L5-1,A,B,forest,10.238748,,True,failed,Semantic Only,display_distance_m,0.7387479999999993,False
+l5_1_30,L5-1,B,B,forest,8.156664,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_30,L5-1,C,B,water,0.1344130039215088,,False,failed,Neither,display_distance_m,7.865586996078491,False
+l5_1_30,L5-1,D,B,forest,6.1574,,True,failed,Semantic Only,display_distance_m,1.8426,False
+l5_1_31,L5-1,A,A,shrubland,5.638352,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_31,L5-1,B,A,forest,8.662803,,False,failed,Neither,display_distance_m,2.1628030000000003,False
+l5_1_31,L5-1,C,A,shrubland,3.155768,,True,failed,Semantic Only,display_distance_m,1.8442319999999999,False
+l5_1_31,L5-1,D,A,forest,6.936361,,False,failed,Neither,display_distance_m,0.4363609999999998,False
+l5_1_32,L5-1,A,C,forest,6.485229,,True,failed,Semantic Only,display_distance_m,1.5147709999999996,False
+l5_1_32,L5-1,B,C,shrubland,7.922366,,False,failed,Neither,display_distance_m,0.07763399999999976,False
+l5_1_32,L5-1,C,C,forest,8.255374,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_32,L5-1,D,C,forest,4.689546,,True,failed,Semantic Only,display_distance_m,3.310454,False
+l5_1_33,L5-1,A,A,forest,8.187863,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_33,L5-1,B,A,forest,6.461508,,True,failed,Semantic Only,display_distance_m,1.5384919999999997,True
+l5_1_33,L5-1,C,A,shrubland,10.63378,,False,failed,Neither,display_distance_m,1.1337799999999998,True
+l5_1_33,L5-1,D,A,pasture,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_34,L5-1,A,C,forest,3.909135,,True,failed,Semantic Only,display_distance_m,4.090865,False
+l5_1_34,L5-1,B,C,shrubland,5.056054,,False,failed,Neither,display_distance_m,2.9439460000000004,False
+l5_1_34,L5-1,C,C,forest,8.424479,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_34,L5-1,D,C,shrubland,2.363189,,False,failed,Neither,display_distance_m,5.636811,False
+l5_1_35,L5-1,A,C,shrubland,4.280275,,False,failed,Neither,display_distance_m,3.7197250000000004,False
+l5_1_35,L5-1,B,C,forest,6.565438,,True,failed,Semantic Only,display_distance_m,1.4345619999999997,False
+l5_1_35,L5-1,C,C,forest,8.127099,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_35,L5-1,D,C,forest,9.965276,,True,failed,Semantic Only,display_distance_m,0.46527599999999936,False
+l5_1_36,L5-1,A,A,forest,9.215629,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_36,L5-1,B,A,shrubland,9.205668,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_36,L5-1,C,A,water,0.10151,,False,failed,Neither,display_distance_m,7.89849,False
+l5_1_36,L5-1,D,A,forest,4.398461,,True,failed,Semantic Only,display_distance_m,3.601539,False
+l5_1_37,L5-1,A,A,shrubland,5.136695,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_37,L5-1,B,A,forest,6.024223,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_37,L5-1,C,A,forest,8.133703,,False,failed,Neither,display_distance_m,1.6337030000000006,False
+l5_1_37,L5-1,D,A,shrubland,7.834827,,True,failed,Semantic Only,display_distance_m,1.3348269999999998,False
+l5_1_38,L5-1,A,D,forest,7.223476,,True,failed,Semantic Only,display_distance_m,0.7765240000000002,False
+l5_1_38,L5-1,B,D,forest,7.086542,,True,failed,Semantic Only,display_distance_m,0.9134580000000003,False
+l5_1_38,L5-1,C,D,shrubland,15.686556,,False,failed,Neither,display_distance_m,6.1865559999999995,False
+l5_1_38,L5-1,D,D,forest,8.789204,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_39,L5-1,A,A,shrubland,5.369388,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_39,L5-1,B,A,forest,8.377397,,False,failed,Neither,display_distance_m,1.8773970000000002,True
+l5_1_39,L5-1,C,A,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_39,L5-1,D,A,shrubland,6.761224,,True,failed,Semantic Only,display_distance_m,0.26122400000000034,True
+l5_1_40,L5-1,A,B,shrubland,3.695359,,True,failed,Semantic Only,display_distance_m,1.3046410000000002,False
+l5_1_40,L5-1,B,B,shrubland,6.320067,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_40,L5-1,C,B,forest,7.504393,,False,failed,Neither,display_distance_m,1.0043930000000003,False
+l5_1_40,L5-1,D,B,shrubland,3.268702,,True,failed,Semantic Only,display_distance_m,1.7312979999999998,False
+l5_1_41,L5-1,A,B,shrubland,3.647895,,False,failed,Neither,display_distance_m,4.352105,False
+l5_1_41,L5-1,B,B,forest,8.050103,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_41,L5-1,C,B,forest,5.4761,,True,failed,Semantic Only,display_distance_m,2.5239000000000003,False
+l5_1_41,L5-1,D,B,forest,5.670818,,True,failed,Semantic Only,display_distance_m,2.3291820000000003,False
+l5_1_42,L5-1,A,A,shrubland,5.652146,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_42,L5-1,B,A,shrubland,2.591751,,True,failed,Semantic Only,display_distance_m,2.408249,False
+l5_1_42,L5-1,C,A,shrubland,4.568715,,True,failed,Semantic Only,display_distance_m,0.4312849999999999,False
+l5_1_42,L5-1,D,A,shrubland,1.877733,,True,failed,Semantic Only,display_distance_m,3.122267,False
+l5_1_43,L5-1,A,D,forest,5.589526,,True,failed,Semantic Only,display_distance_m,2.410474,False
+l5_1_43,L5-1,B,D,shrubland,4.95889,,False,failed,Neither,display_distance_m,3.0411099999999998,False
+l5_1_43,L5-1,C,D,shrubland,0.578776,,False,failed,Neither,display_distance_m,7.4212240000000005,False
+l5_1_43,L5-1,D,D,forest,8.230219,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_44,L5-1,A,A,forest,8.864052,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_44,L5-1,B,A,shrubland,2.078752,,False,failed,Neither,display_distance_m,5.921248,False
+l5_1_44,L5-1,C,A,forest,11.485201,,True,failed,Semantic Only,display_distance_m,1.985201,False
+l5_1_44,L5-1,D,A,shrubland,7.11346,,False,failed,Neither,display_distance_m,0.8865400000000001,False
+l5_1_45,L5-1,A,C,forest,10.357659,,True,failed,Semantic Only,display_distance_m,0.857659,False
+l5_1_45,L5-1,B,C,forest,10.296225,,True,failed,Semantic Only,display_distance_m,0.7962249999999997,False
+l5_1_45,L5-1,C,C,forest,9.474778,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_45,L5-1,D,C,shrubland,3.457134246826172,,False,failed,Neither,display_distance_m,4.542865753173828,False
+l5_1_46,L5-1,A,D,forest,5.223639,,False,satisfied,Geometry Only,display_distance_m,0,True
+l5_1_46,L5-1,B,D,shrubland,1.633214,,True,failed,Semantic Only,display_distance_m,3.3667860000000003,True
+l5_1_46,L5-1,C,D,barren,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_46,L5-1,D,D,shrubland,5.304216,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_47,L5-1,A,D,forest,7.971087,,True,failed,Semantic Only,display_distance_m,0.02891300000000019,False
+l5_1_47,L5-1,B,D,shrubland,4.225239,,False,failed,Neither,display_distance_m,3.774761,False
+l5_1_47,L5-1,C,D,forest,7.086542,,True,failed,Semantic Only,display_distance_m,0.9134580000000003,False
+l5_1_47,L5-1,D,D,forest,9.405808,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_48,L5-1,A,B,shrubland,3.335632,,True,failed,Semantic Only,display_distance_m,1.664368,True
+l5_1_48,L5-1,B,B,shrubland,6.215561,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_48,L5-1,C,B,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_48,L5-1,D,B,shrubland,2.575359,,True,failed,Semantic Only,display_distance_m,2.424641,True
+l5_1_49,L5-1,A,D,shrubland,1.249334,,True,failed,Semantic Only,display_distance_m,3.750666,False
+l5_1_49,L5-1,B,D,shrubland,4.263293,,True,failed,Semantic Only,display_distance_m,0.736707,False
+l5_1_49,L5-1,C,D,shrubland,4.663653,,True,failed,Semantic Only,display_distance_m,0.33634699999999995,False
+l5_1_49,L5-1,D,D,shrubland,5.501074,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_50,L5-1,A,C,shrubland,2.977343,,False,failed,Neither,display_distance_m,5.022657000000001,False
+l5_1_50,L5-1,B,C,shrubland,2.083839,,False,failed,Neither,display_distance_m,5.916161,False
+l5_1_50,L5-1,C,C,forest,8.187863,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_50,L5-1,D,C,forest,4.541262,,True,failed,Semantic Only,display_distance_m,3.4587380000000003,False
+l5_1_51,L5-1,A,A,shrubland,5.421546,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_51,L5-1,B,A,shrubland,1.349148,,True,failed,Semantic Only,display_distance_m,3.650852,True
+l5_1_51,L5-1,C,A,barren,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_51,L5-1,D,A,forest,6.710941,,False,failed,Neither,display_distance_m,0.21094100000000005,True
+l5_1_52,L5-1,A,B,forest,5.589526,,True,failed,Semantic Only,display_distance_m,2.410474,False
+l5_1_52,L5-1,B,B,forest,8.161272,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_52,L5-1,C,B,shrubland,4.81874,,False,failed,Neither,display_distance_m,3.18126,False
+l5_1_52,L5-1,D,B,forest,4.121722,,True,failed,Semantic Only,display_distance_m,3.878278,False
+l5_1_53,L5-1,A,C,shrubland,4.192629,,False,failed,Neither,display_distance_m,3.807371,False
+l5_1_53,L5-1,B,C,forest,6.447311,,True,failed,Semantic Only,display_distance_m,1.552689,False
+l5_1_53,L5-1,C,C,forest,9.223634,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_53,L5-1,D,C,shrubland,2.073736,,False,failed,Neither,display_distance_m,5.926264,False
+l5_1_54,L5-1,A,A,forest,9.405808,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_54,L5-1,B,A,forest,10.225793,,True,failed,Semantic Only,display_distance_m,0.7257929999999995,False
+l5_1_54,L5-1,C,A,shrubland,7.111903,,False,failed,Neither,display_distance_m,0.8880970000000001,False
+l5_1_54,L5-1,D,A,shrubland,7.61858,,False,failed,Neither,display_distance_m,0.3814200000000003,False
+l5_1_55,L5-1,A,A,forest,9.075489,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_55,L5-1,B,A,shrubland,4.258073,,False,failed,Neither,display_distance_m,3.7419269999999996,False
+l5_1_55,L5-1,C,A,shrubland,1.521282,,False,failed,Neither,display_distance_m,6.478718,False
+l5_1_55,L5-1,D,A,forest,9.792076,,True,failed,Semantic Only,display_distance_m,0.2920759999999998,False
+l5_1_56,L5-1,A,A,forest,8.615019,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_56,L5-1,B,A,forest,6.843583,,True,failed,Semantic Only,display_distance_m,1.1564170000000003,False
+l5_1_56,L5-1,C,A,forest,3.891848,,True,failed,Semantic Only,display_distance_m,4.1081520000000005,False
+l5_1_56,L5-1,D,A,forest,5.655589,,True,failed,Semantic Only,display_distance_m,2.344411,False
+l5_1_57,L5-1,A,C,cultivated_crop,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_57,L5-1,B,C,forest,11.089403,,True,failed,Semantic Only,display_distance_m,1.5894030000000008,True
+l5_1_57,L5-1,C,C,forest,8.775426,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_57,L5-1,D,C,barren,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_58,L5-1,A,C,shrubland,4.007421,,False,failed,Neither,display_distance_m,3.992579,False
+l5_1_58,L5-1,B,C,shrubland,3.491403,,False,failed,Neither,display_distance_m,4.508597,False
+l5_1_58,L5-1,C,C,forest,8.731045,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_58,L5-1,D,C,forest,7.999418,,True,failed,Semantic Only,display_distance_m,0.0005819999999996384,False
+l5_1_59,L5-1,A,D,shrubland,8.79741,,True,failed,Semantic Only,display_distance_m,2.2974099999999993,False
+l5_1_59,L5-1,B,D,forest,12.023517,,False,failed,Neither,display_distance_m,5.523517,False
+l5_1_59,L5-1,C,D,forest,7.496294,,False,failed,Neither,display_distance_m,0.9962939999999998,False
+l5_1_59,L5-1,D,D,shrubland,6.49042,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_60,L5-1,A,D,forest,4.093173,,True,failed,Semantic Only,display_distance_m,3.906827,False
+l5_1_60,L5-1,B,D,forest,6.586486,,True,failed,Semantic Only,display_distance_m,1.4135140000000002,False
+l5_1_60,L5-1,C,D,shrubland,6.072574,,False,failed,Neither,display_distance_m,1.9274259999999996,False
+l5_1_60,L5-1,D,D,forest,9.308748,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_61,L5-1,A,C,shrubland,1.592464,,True,failed,Semantic Only,display_distance_m,3.407536,False
+l5_1_61,L5-1,B,C,forest,4.30283,,False,failed,Neither,display_distance_m,0.6971699999999998,False
+l5_1_61,L5-1,C,C,shrubland,6.09366,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_61,L5-1,D,C,shrubland,9.401795,,True,failed,Semantic Only,display_distance_m,2.901795,False
+l5_1_62,L5-1,A,A,forest,8.433668,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_62,L5-1,B,A,shrubland,3.280712,,False,failed,Neither,display_distance_m,4.719288000000001,False
+l5_1_62,L5-1,C,A,shrubland,5.941057,,False,failed,Neither,display_distance_m,2.058943,False
+l5_1_62,L5-1,D,A,forest,10.926722,,True,failed,Semantic Only,display_distance_m,1.4267219999999998,False
+l5_1_63,L5-1,A,A,shrubland,6.49042,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_63,L5-1,B,A,forest,7.055180072784424,,False,failed,Neither,display_distance_m,0.5551800727844238,False
+l5_1_63,L5-1,C,A,shrubland,4.579803,,True,failed,Semantic Only,display_distance_m,0.42019699999999993,False
+l5_1_63,L5-1,D,A,forest,4.480278,,False,failed,Neither,display_distance_m,0.5197219999999998,False
+l5_1_64,L5-1,A,B,shrubland,1.91201,,False,failed,Neither,display_distance_m,6.08799,False
+l5_1_64,L5-1,B,B,forest,9.162689,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_64,L5-1,C,B,forest,5.732964,,True,failed,Semantic Only,display_distance_m,2.267036,False
+l5_1_64,L5-1,D,B,forest,5.470539,,True,failed,Semantic Only,display_distance_m,2.5294610000000004,False
+l5_1_65,L5-1,A,B,shrubland,2.590883,,True,failed,Semantic Only,display_distance_m,2.409117,False
+l5_1_65,L5-1,B,B,shrubland,5.317315,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_65,L5-1,C,B,shrubland,2.93461,,True,failed,Semantic Only,display_distance_m,2.06539,False
+l5_1_65,L5-1,D,B,shrubland,3.020627,,True,failed,Semantic Only,display_distance_m,1.9793729999999998,False
+l5_1_66,L5-1,A,D,forest,3.96426,,True,failed,Semantic Only,display_distance_m,4.0357400000000005,False
+l5_1_66,L5-1,B,D,forest,4.186799049377441,,True,failed,Semantic Only,display_distance_m,3.8132009506225586,False
+l5_1_66,L5-1,C,D,forest,7.252542,,True,failed,Semantic Only,display_distance_m,0.747458,False
+l5_1_66,L5-1,D,D,forest,8.3364,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_67,L5-1,A,D,shrubland,3.711045,,False,failed,Neither,display_distance_m,4.288955,False
+l5_1_67,L5-1,B,D,shrubland,5.734307,,False,failed,Neither,display_distance_m,2.2656929999999997,False
+l5_1_67,L5-1,C,D,forest,4.26652,,True,failed,Semantic Only,display_distance_m,3.73348,False
+l5_1_67,L5-1,D,D,forest,8.280505,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_68,L5-1,A,C,shrubland,4.568715,,True,failed,Semantic Only,display_distance_m,0.4312849999999999,False
+l5_1_68,L5-1,B,C,forest,4.010307,,False,failed,Neither,display_distance_m,0.9896929999999999,False
+l5_1_68,L5-1,C,C,shrubland,5.107844,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_68,L5-1,D,C,shrubland,1.8533227443695068,,True,failed,Semantic Only,display_distance_m,3.146677255630493,False
+l5_1_69,L5-1,A,C,forest,5.669332,,True,failed,Semantic Only,display_distance_m,2.330668,True
+l5_1_69,L5-1,B,C,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_69,L5-1,C,C,forest,8.719556,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_69,L5-1,D,C,shrubland,2.070862,,False,failed,Neither,display_distance_m,5.929138,True
+l5_1_70,L5-1,A,C,forest,9.915309,,True,failed,Semantic Only,display_distance_m,0.4153090000000006,False
+l5_1_70,L5-1,B,C,forest,6.16161,,True,failed,Semantic Only,display_distance_m,1.8383900000000004,False
+l5_1_70,L5-1,C,C,forest,9.085952,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_70,L5-1,D,C,shrubland,7.328083,,False,failed,Neither,display_distance_m,0.6719169999999997,False
+l5_1_71,L5-1,A,C,shrubland,5.331648,,False,failed,Neither,display_distance_m,2.6683519999999996,False
+l5_1_71,L5-1,B,C,water,0.175539,,False,failed,Neither,display_distance_m,7.824461,False
+l5_1_71,L5-1,C,C,forest,8.189705,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_71,L5-1,D,C,forest,4.30283,,True,failed,Semantic Only,display_distance_m,3.69717,False
+l5_1_72,L5-1,A,A,shrubland,6.121794,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_72,L5-1,B,A,forest,5.815754,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_72,L5-1,C,A,shrubland,6.604536,,True,failed,Semantic Only,display_distance_m,0.1045360000000004,False
+l5_1_72,L5-1,D,A,forest,9.229267,,False,failed,Neither,display_distance_m,2.729267,False
+l5_1_73,L5-1,A,B,forest,5.029444,,True,failed,Semantic Only,display_distance_m,2.970556,False
+l5_1_73,L5-1,B,B,forest,9.474778,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_73,L5-1,C,B,shrubland,2.825872,,False,failed,Neither,display_distance_m,5.174128,False
+l5_1_73,L5-1,D,B,shrubland,8.417836,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_74,L5-1,A,C,forest,6.405028,,False,satisfied,Geometry Only,display_distance_m,0,True
+l5_1_74,L5-1,B,C,shrubland,8.175702,,True,failed,Semantic Only,display_distance_m,1.6757019999999994,True
+l5_1_74,L5-1,C,C,shrubland,5.488761,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_74,L5-1,D,C,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_75,L5-1,A,B,forest,7.02707,,True,failed,Semantic Only,display_distance_m,0.9729299999999999,False
+l5_1_75,L5-1,B,B,forest,9.154275,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_75,L5-1,C,B,shrubland,5.292961,,False,failed,Neither,display_distance_m,2.707039,False
+l5_1_75,L5-1,D,B,forest,10.7492,,True,failed,Semantic Only,display_distance_m,1.2492,False
+l5_1_76,L5-1,A,A,shrubland,5.57236,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_76,L5-1,B,A,shrubland,2.875871,,True,failed,Semantic Only,display_distance_m,2.124129,False
+l5_1_76,L5-1,C,A,shrubland,2.197631,,True,failed,Semantic Only,display_distance_m,2.802369,False
+l5_1_76,L5-1,D,A,forest,4.219233512878418,,False,failed,Neither,display_distance_m,0.780766487121582,False
+l5_1_77,L5-1,A,A,forest,9.243923,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_77,L5-1,B,A,shrubland,1.686408,,False,failed,Neither,display_distance_m,6.313592,False
+l5_1_77,L5-1,C,A,forest,14.57418,,True,failed,Semantic Only,display_distance_m,5.07418,False
+l5_1_77,L5-1,D,A,shrubland,2.469269,,False,failed,Neither,display_distance_m,5.530730999999999,False
+l5_1_78,L5-1,A,B,forest,5.408321,,True,failed,Semantic Only,display_distance_m,2.591679,False
+l5_1_78,L5-1,B,B,forest,9.33991,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_78,L5-1,C,B,shrubland,1.290528,,False,failed,Neither,display_distance_m,6.709472,False
+l5_1_78,L5-1,D,B,shrubland,3.699469,,False,failed,Neither,display_distance_m,4.300530999999999,False
+l5_1_79,L5-1,A,A,forest,9.154275,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_79,L5-1,B,A,barren,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_79,L5-1,C,A,forest,7.464468,,True,failed,Semantic Only,display_distance_m,0.5355319999999999,True
+l5_1_79,L5-1,D,A,forest,7.661,,True,failed,Semantic Only,display_distance_m,0.3390000000000004,True
+l5_1_80,L5-1,A,C,forest,4.799741,,True,failed,Semantic Only,display_distance_m,3.200259,False
+l5_1_80,L5-1,B,C,shrubland,0.884275,,False,failed,Neither,display_distance_m,7.115725,False
+l5_1_80,L5-1,C,C,forest,8.699521,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_80,L5-1,D,C,shrubland,4.513814,,False,failed,Neither,display_distance_m,3.486186,False
+l5_1_81,L5-1,A,A,forest,8.814821,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_81,L5-1,B,A,shrubland,3.010941,,False,failed,Neither,display_distance_m,4.989059,False
+l5_1_81,L5-1,C,A,forest,6.78617525100708,,True,failed,Semantic Only,display_distance_m,1.21382474899292,False
+l5_1_81,L5-1,D,A,forest,3.798692,,True,failed,Semantic Only,display_distance_m,4.201308,False
+l5_1_82,L5-1,A,B,shrubland,5.421546,,False,failed,Neither,display_distance_m,2.578454,False
+l5_1_82,L5-1,B,B,forest,8.809923,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_82,L5-1,C,B,forest,6.029225,,True,failed,Semantic Only,display_distance_m,1.9707749999999997,False
+l5_1_82,L5-1,D,B,shrubland,3.825201,,False,failed,Neither,display_distance_m,4.174799,False
+l5_1_83,L5-1,A,D,water,0.16382,,False,failed,Neither,display_distance_m,7.83618,False
+l5_1_83,L5-1,B,D,shrubland,7.805354,,False,failed,Neither,display_distance_m,0.19464599999999965,False
+l5_1_83,L5-1,C,D,forest,6.193457,,True,failed,Semantic Only,display_distance_m,1.8065429999999996,False
+l5_1_83,L5-1,D,D,forest,9.223634,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_84,L5-1,A,D,shrubland,2.954373,,False,failed,Neither,display_distance_m,5.045627,False
+l5_1_84,L5-1,B,D,forest,10.289769,,True,failed,Semantic Only,display_distance_m,0.7897689999999997,False
+l5_1_84,L5-1,C,D,forest,7.698017,,True,failed,Semantic Only,display_distance_m,0.3019829999999999,False
+l5_1_84,L5-1,D,D,forest,9.33991,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_85,L5-1,A,D,forest,12.145555,,True,failed,Semantic Only,display_distance_m,2.645555,False
+l5_1_85,L5-1,B,D,forest,4.518683433532715,,True,failed,Semantic Only,display_distance_m,3.481316566467285,False
+l5_1_85,L5-1,C,D,shrubland,8.837491,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_85,L5-1,D,D,forest,8.76319,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_86,L5-1,A,B,forest,3.817269,,False,failed,Neither,display_distance_m,1.182731,False
+l5_1_86,L5-1,B,B,shrubland,5.509755,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_86,L5-1,C,B,shrubland,2.023341,,True,failed,Semantic Only,display_distance_m,2.976659,False
+l5_1_86,L5-1,D,B,forest,5.080007,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_87,L5-1,A,C,shrubland,4.525882,,True,failed,Semantic Only,display_distance_m,0.4741179999999998,False
+l5_1_87,L5-1,B,C,forest,10.343036,,False,failed,Neither,display_distance_m,3.8430359999999997,False
+l5_1_87,L5-1,C,C,shrubland,4.972027,,True,satisfied,Correct,display_distance_m,0.027973000000000248,False
+l5_1_87,L5-1,D,C,shrubland,6.832666397094727,,True,failed,Semantic Only,display_distance_m,0.33266639709472656,False
+l5_1_88,L5-1,A,D,forest,3.529331,,False,failed,Neither,display_distance_m,1.470669,False
+l5_1_88,L5-1,B,D,forest,4.084303,,False,failed,Neither,display_distance_m,0.9156969999999998,False
+l5_1_88,L5-1,C,D,shrubland,6.829217,,True,failed,Semantic Only,display_distance_m,0.32921699999999987,False
+l5_1_88,L5-1,D,D,shrubland,5.885514,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_89,L5-1,A,B,forest,6.440188,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_89,L5-1,B,B,shrubland,5.799408,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_89,L5-1,C,B,shrubland,6.829217,,True,failed,Semantic Only,display_distance_m,0.32921699999999987,False
+l5_1_89,L5-1,D,B,forest,3.016364,,False,failed,Neither,display_distance_m,1.9836360000000002,False
+l5_1_90,L5-1,A,D,shrubland,9.607557,,True,failed,Semantic Only,display_distance_m,3.107557,False
+l5_1_90,L5-1,B,D,shrubland,4.065184,,True,failed,Semantic Only,display_distance_m,0.9348159999999996,False
+l5_1_90,L5-1,C,D,forest,5.932435,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_90,L5-1,D,D,shrubland,5.485323,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_91,L5-1,A,C,forest,14.088622,,True,failed,Semantic Only,display_distance_m,4.588622000000001,False
+l5_1_91,L5-1,B,C,forest,7.896131,,True,failed,Semantic Only,display_distance_m,0.10386900000000043,False
+l5_1_91,L5-1,C,C,forest,8.479224,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_91,L5-1,D,C,shrubland,4.470249,,False,failed,Neither,display_distance_m,3.529751,False
+l5_1_92,L5-1,A,D,forest,9.143225,,False,failed,Neither,display_distance_m,2.6432249999999993,False
+l5_1_92,L5-1,B,D,shrubland,2.893187999725342,,True,failed,Semantic Only,display_distance_m,2.106812000274658,False
+l5_1_92,L5-1,C,D,shrubland,1.927202,,True,failed,Semantic Only,display_distance_m,3.0727979999999997,False
+l5_1_92,L5-1,D,D,shrubland,5.363416,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_93,L5-1,A,B,forest,2.4526374340057373,,False,failed,Neither,display_distance_m,2.5473625659942627,False
+l5_1_93,L5-1,B,B,shrubland,5.916222,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_93,L5-1,C,B,forest,6.657253,,False,failed,Neither,display_distance_m,0.15725299999999987,False
+l5_1_93,L5-1,D,B,shrubland,2.266644,,True,failed,Semantic Only,display_distance_m,2.733356,False
+l5_1_94,L5-1,A,B,forest,6.697407,,False,failed,Neither,display_distance_m,0.1974070000000001,False
+l5_1_94,L5-1,B,B,shrubland,5.719558,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_94,L5-1,C,B,shrubland,1.856998,,True,failed,Semantic Only,display_distance_m,3.143002,False
+l5_1_94,L5-1,D,B,forest,5.408227,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_95,L5-1,A,A,forest,9.422176,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_95,L5-1,B,A,shrubland,1.915123,,False,failed,Neither,display_distance_m,6.0848770000000005,False
+l5_1_95,L5-1,C,A,shrubland,8.023933,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_95,L5-1,D,A,forest,5.63248,,True,failed,Semantic Only,display_distance_m,2.36752,False
+l5_1_96,L5-1,A,C,grassland,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_96,L5-1,B,C,forest,7.912705,,True,failed,Semantic Only,display_distance_m,0.08729500000000012,True
+l5_1_96,L5-1,C,C,forest,9.357815,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_96,L5-1,D,C,shrubland,3.514457,,False,failed,Neither,display_distance_m,4.485543,True
+l5_1_97,L5-1,A,D,barren,,,False,unverified,Geometry Unverified,display_distance_m,,True
+l5_1_97,L5-1,B,D,shrubland,3.042675,,False,failed,Neither,display_distance_m,4.957325,True
+l5_1_97,L5-1,C,D,forest,14.712627,,True,failed,Semantic Only,display_distance_m,5.2126269999999995,True
+l5_1_97,L5-1,D,D,forest,9.029052,,True,satisfied,Correct,display_distance_m,0,True
+l5_1_98,L5-1,A,B,shrubland,3.587235,,True,failed,Semantic Only,display_distance_m,1.4127649999999998,False
+l5_1_98,L5-1,B,B,shrubland,6.183172,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_98,L5-1,C,B,shrubland,4.814176,,True,failed,Semantic Only,display_distance_m,0.1858240000000002,False
+l5_1_98,L5-1,D,B,forest,3.856427,,False,failed,Neither,display_distance_m,1.143573,False
+l5_1_99,L5-1,A,A,shrubland,5.182691,,True,satisfied,Correct,display_distance_m,0,False
+l5_1_99,L5-1,B,A,forest,8.093898,,False,failed,Neither,display_distance_m,1.5938979999999994,False
+l5_1_99,L5-1,C,A,forest,6.211215,,False,satisfied,Geometry Only,display_distance_m,0,False
+l5_1_99,L5-1,D,A,shrubland,9.015615463256836,,True,failed,Semantic Only,display_distance_m,2.515615463256836,False
+l5_2_0,L5-2,A,B,forest,10.293116569519043,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_0,L5-2,B,B,forest,5.263825416564941,,True,satisfied,Correct,score_deficit,0,False
+l5_2_1,L5-2,A,A,forest,10.19760513305664,,True,satisfied,Correct,score_deficit,0,False
+l5_2_1,L5-2,B,A,forest,5.2491888999938965,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_2,L5-2,A,A,forest,9.367177963256836,,True,satisfied,Correct,score_deficit,0,False
+l5_2_2,L5-2,B,A,forest,6.464804172515869,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_3,L5-2,A,A,forest,8.247657775878906,,True,satisfied,Correct,score_deficit,0,False
+l5_2_3,L5-2,B,A,shrubland,3.7739410400390625,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_4,L5-2,A,A,forest,5.855289459228516,,True,satisfied,Correct,score_deficit,0,False
+l5_2_4,L5-2,B,A,forest,10.361316680908203,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_5,L5-2,A,A,forest,12.524711608886719,,True,satisfied,Correct,score_deficit,0,False
+l5_2_5,L5-2,B,A,forest,7.6631574630737305,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_6,L5-2,A,B,forest,4.764652252197266,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_6,L5-2,B,B,forest,10.296224594116211,,True,satisfied,Correct,score_deficit,0,False
+l5_2_7,L5-2,A,A,forest,4.4802775382995605,,True,satisfied,Correct,score_deficit,0,False
+l5_2_7,L5-2,B,A,forest,10.519170761108398,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_8,L5-2,A,B,forest,6.2887678146362305,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_8,L5-2,B,B,forest,11.367332458496094,,True,satisfied,Correct,score_deficit,0,False
+l5_2_9,L5-2,A,A,forest,9.283303260803223,,True,satisfied,Correct,score_deficit,0,False
+l5_2_9,L5-2,B,A,forest,7.376083850860596,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_10,L5-2,A,B,forest,7.912704944610596,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_10,L5-2,B,B,shrubland,3.626221179962158,,True,satisfied,Correct,score_deficit,0,False
+l5_2_11,L5-2,A,B,shrubland,2.339124917984009,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_11,L5-2,B,B,forest,8.168546676635742,,True,satisfied,Correct,score_deficit,0,False
+l5_2_12,L5-2,A,A,shrubland,4.639644145965576,,True,satisfied,Correct,score_deficit,0,False
+l5_2_12,L5-2,B,A,forest,5.857896327972412,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_13,L5-2,A,B,forest,12.740336418151855,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_13,L5-2,B,B,forest,7.834310531616211,,True,satisfied,Correct,score_deficit,0,False
+l5_2_14,L5-2,A,B,shrubland,3.944218158721924,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_14,L5-2,B,B,forest,7.860732078552246,,True,satisfied,Correct,score_deficit,0,False
+l5_2_15,L5-2,A,B,forest,10.103013038635254,,False,failed,Neither,score_deficit,0.8,False
+l5_2_15,L5-2,B,B,shrubland,4.737564563751221,,True,satisfied,Correct,score_deficit,0,False
+l5_2_16,L5-2,A,A,forest,4.488026142120361,,True,satisfied,Correct,score_deficit,0,False
+l5_2_16,L5-2,B,A,forest,9.422176361083984,,True,failed,Semantic Only,score_deficit,0.709090909090909,False
+l5_2_17,L5-2,A,A,shrubland,4.704939842224121,,True,satisfied,Correct,score_deficit,0,False
+l5_2_17,L5-2,B,A,forest,7.129105091094971,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_18,L5-2,A,A,forest,10.046342849731445,,True,satisfied,Correct,score_deficit,0,False
+l5_2_18,L5-2,B,A,forest,4.942253589630127,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_19,L5-2,A,B,forest,4.2526068687438965,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_19,L5-2,B,B,shrubland,3.7877678871154785,,True,satisfied,Correct,score_deficit,0,False
+l5_2_20,L5-2,A,B,forest,10.51851749420166,,False,failed,Neither,score_deficit,0.8,False
+l5_2_20,L5-2,B,B,shrubland,2.7666773796081543,,True,satisfied,Correct,score_deficit,0,False
+l5_2_21,L5-2,A,B,shrubland,4.280274868011475,,False,failed,Neither,score_deficit,0.8,False
+l5_2_21,L5-2,B,B,forest,9.422176361083984,,True,satisfied,Correct,score_deficit,0,False
+l5_2_22,L5-2,A,A,shrubland,1.172705888748169,,True,satisfied,Correct,score_deficit,0,False
+l5_2_22,L5-2,B,A,forest,5.56467342376709,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_23,L5-2,A,B,forest,7.976971626281738,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_23,L5-2,B,B,shrubland,2.665367364883423,,True,satisfied,Correct,score_deficit,0,False
+l5_2_24,L5-2,A,A,shrubland,3.7933156490325928,,True,satisfied,Correct,score_deficit,0,False
+l5_2_24,L5-2,B,A,forest,6.501220703125,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_25,L5-2,A,B,shrubland,3.4914028644561768,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_25,L5-2,B,B,forest,5.245833396911621,,True,satisfied,Correct,score_deficit,0,False
+l5_2_26,L5-2,A,A,forest,4.68405818939209,,True,satisfied,Correct,score_deficit,0,False
+l5_2_26,L5-2,B,A,shrubland,4.192091464996338,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_27,L5-2,A,A,forest,2.630566120147705,,True,satisfied,Correct,score_deficit,0,False
+l5_2_27,L5-2,B,A,shrubland,1.5919338464736938,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_28,L5-2,A,B,forest,6.161610126495361,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_28,L5-2,B,B,forest,9.651693344116211,,True,satisfied,Correct,score_deficit,0,False
+l5_2_29,L5-2,A,A,shrubland,2.9550089836120605,,True,satisfied,Correct,score_deficit,0,False
+l5_2_29,L5-2,B,A,forest,6.464804172515869,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_30,L5-2,A,A,forest,10.344661712646484,,True,satisfied,Correct,score_deficit,0,False
+l5_2_30,L5-2,B,A,shrubland,4.620046615600586,,False,failed,Neither,score_deficit,0.8,False
+l5_2_31,L5-2,A,A,forest,7.039074897766113,,True,satisfied,Correct,score_deficit,0,False
+l5_2_31,L5-2,B,A,forest,12.290702819824219,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_32,L5-2,A,B,forest,5.408320903778076,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_32,L5-2,B,B,forest,9.662487030029297,,True,satisfied,Correct,score_deficit,0,False
+l5_2_33,L5-2,A,B,forest,4.968462944030762,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_33,L5-2,B,B,shrubland,1.6971091032028198,,True,satisfied,Correct,score_deficit,0,False
+l5_2_34,L5-2,A,B,forest,5.961540222167969,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_34,L5-2,B,B,forest,11.625908851623535,,True,satisfied,Correct,score_deficit,0,False
+l5_2_35,L5-2,A,A,shrubland,3.5233404636383057,,True,satisfied,Correct,score_deficit,0,False
+l5_2_35,L5-2,B,A,forest,10.357285499572754,,False,failed,Neither,score_deficit,0.8,False
+l5_2_36,L5-2,A,A,forest,4.862704753875732,,True,satisfied,Correct,score_deficit,0,False
+l5_2_36,L5-2,B,A,shrubland,2.9550089836120605,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_37,L5-2,A,A,forest,8.031960487365723,,True,satisfied,Correct,score_deficit,0,False
+l5_2_37,L5-2,B,A,forest,12.342409133911133,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_38,L5-2,A,A,forest,10.194391250610352,,True,satisfied,Correct,score_deficit,0,False
+l5_2_38,L5-2,B,A,shrubland,4.280274868011475,,False,failed,Neither,score_deficit,0.8,False
+l5_2_39,L5-2,A,A,forest,5.652146339416504,,True,satisfied,Correct,score_deficit,0,False
+l5_2_39,L5-2,B,A,forest,10.999876976013184,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_40,L5-2,A,A,shrubland,3.53379225730896,,True,satisfied,Correct,score_deficit,0,False
+l5_2_40,L5-2,B,A,forest,11.20374584197998,,False,failed,Neither,score_deficit,0.8,False
+l5_2_41,L5-2,A,A,forest,10.394085884094238,,True,satisfied,Correct,score_deficit,0,False
+l5_2_41,L5-2,B,A,shrubland,2.7095885276794434,,False,failed,Neither,score_deficit,0.8,False
+l5_2_42,L5-2,A,B,forest,5.935131072998047,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_42,L5-2,B,B,forest,10.357659339904785,,True,satisfied,Correct,score_deficit,0,False
+l5_2_43,L5-2,A,B,shrubland,3.0313925743103027,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_43,L5-2,B,B,forest,8.185218811035156,,True,satisfied,Correct,score_deficit,0,False
+l5_2_44,L5-2,A,B,forest,6.822988033294678,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_44,L5-2,B,B,forest,15.650964736938477,,True,satisfied,Correct,score_deficit,0,False
+l5_2_45,L5-2,A,B,forest,2.4630684852600098,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_45,L5-2,B,B,shrubland,4.353578567504883,,True,satisfied,Correct,score_deficit,0,False
+l5_2_46,L5-2,A,B,shrubland,4.696609973907471,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_46,L5-2,B,B,forest,1.1025540828704834,,True,satisfied,Correct,score_deficit,0,False
+l5_2_47,L5-2,A,A,shrubland,3.040876865386963,,True,satisfied,Correct,score_deficit,0,False
+l5_2_47,L5-2,B,A,forest,5.917033672332764,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_48,L5-2,A,A,forest,6.151578903198242,,True,satisfied,Correct,score_deficit,0,False
+l5_2_48,L5-2,B,A,shrubland,2.440208911895752,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_49,L5-2,A,A,shrubland,2.9202492237091064,,True,satisfied,Correct,score_deficit,0,False
+l5_2_49,L5-2,B,A,forest,10.296224594116211,,False,failed,Neither,score_deficit,0.8,False
+l5_2_50,L5-2,A,B,forest,9.71350383758545,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_50,L5-2,B,B,forest,7.4917893409729,,True,satisfied,Correct,score_deficit,0,False
+l5_2_51,L5-2,A,A,shrubland,4.280274868011475,,True,satisfied,Correct,score_deficit,0,False
+l5_2_51,L5-2,B,A,forest,9.75720500946045,,False,failed,Neither,score_deficit,0.8,False
+l5_2_52,L5-2,A,A,forest,8.04112434387207,,True,satisfied,Correct,score_deficit,0,False
+l5_2_52,L5-2,B,A,shrubland,4.685935020446777,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_54,L5-2,A,A,forest,9.912766456604004,,True,satisfied,Correct,score_deficit,0,False
+l5_2_54,L5-2,B,A,forest,6.3423638343811035,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_55,L5-2,A,B,shrubland,1.1795909404754639,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_55,L5-2,B,B,forest,5.279421806335449,,True,satisfied,Correct,score_deficit,0,False
+l5_2_56,L5-2,A,A,forest,3.969092845916748,,True,satisfied,Correct,score_deficit,0,False
+l5_2_56,L5-2,B,A,forest,9.58459186553955,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_57,L5-2,A,A,shrubland,2.440208911895752,,True,satisfied,Correct,score_deficit,0,False
+l5_2_57,L5-2,B,A,forest,6.380194187164307,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_58,L5-2,A,A,forest,10.357659339904785,,True,satisfied,Correct,score_deficit,0,False
+l5_2_58,L5-2,B,A,forest,4.708166599273682,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_59,L5-2,A,B,forest,5.1691389083862305,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_59,L5-2,B,B,forest,10.432074546813965,,True,satisfied,Correct,score_deficit,0,False
+l5_2_60,L5-2,A,B,forest,10.692418098449707,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_60,L5-2,B,B,forest,6.3351521492004395,,True,satisfied,Correct,score_deficit,0,False
+l5_2_61,L5-2,A,A,forest,9.923888206481934,,True,satisfied,Correct,score_deficit,0,False
+l5_2_61,L5-2,B,A,forest,6.902177333831787,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_62,L5-2,A,B,forest,2.803807497024536,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_62,L5-2,B,B,shrubland,1.5768965482711792,,True,satisfied,Correct,score_deficit,0,False
+l5_2_63,L5-2,A,A,forest,9.24392318725586,,True,satisfied,Correct,score_deficit,0,False
+l5_2_63,L5-2,B,A,forest,5.855289459228516,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_64,L5-2,A,B,shrubland,2.6118903160095215,,False,failed,Neither,score_deficit,0.8,False
+l5_2_64,L5-2,B,B,forest,12.740336418151855,,True,satisfied,Correct,score_deficit,0,False
+l5_2_65,L5-2,A,B,forest,4.359346866607666,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_65,L5-2,B,B,forest,10.02524471282959,,True,satisfied,Correct,score_deficit,0,False
+l5_2_66,L5-2,A,B,forest,4.764875888824463,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_66,L5-2,B,B,shrubland,3.534045457839966,,True,satisfied,Correct,score_deficit,0,False
+l5_2_67,L5-2,A,B,forest,6.85399055480957,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_67,L5-2,B,B,shrubland,2.7343122959136963,,True,satisfied,Correct,score_deficit,0,False
+l5_2_68,L5-2,A,B,forest,6.485229015350342,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_68,L5-2,B,B,forest,11.33098316192627,,True,satisfied,Correct,score_deficit,0,False
+l5_2_69,L5-2,A,A,shrubland,3.364131450653076,,True,satisfied,Correct,score_deficit,0,False
+l5_2_69,L5-2,B,A,forest,4.168231964111328,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_70,L5-2,A,A,forest,4.942253589630127,,True,satisfied,Correct,score_deficit,0,False
+l5_2_70,L5-2,B,A,shrubland,2.6062097549438477,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_71,L5-2,A,B,forest,6.945970058441162,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_71,L5-2,B,B,shrubland,4.278335094451904,,True,satisfied,Correct,score_deficit,0,False
+l5_2_72,L5-2,A,B,forest,8.288504600524902,,True,failed,Semantic Only,score_deficit,0.6181818181818182,False
+l5_2_72,L5-2,B,B,forest,10.345836639404297,,True,satisfied,Correct,score_deficit,0,False
+l5_2_73,L5-2,A,B,forest,5.835512638092041,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_73,L5-2,B,B,forest,9.3167085647583,,True,satisfied,Correct,score_deficit,0,False
+l5_2_74,L5-2,A,A,forest,10.22579288482666,,True,satisfied,Correct,score_deficit,0,False
+l5_2_74,L5-2,B,A,shrubland,2.7215192317962646,,False,failed,Neither,score_deficit,0.8,False
+l5_2_75,L5-2,A,A,forest,9.767790794372559,,True,satisfied,Correct,score_deficit,0,False
+l5_2_75,L5-2,B,A,shrubland,2.0265960693359375,,False,failed,Neither,score_deficit,0.8,False
+l5_2_76,L5-2,A,B,forest,9.29651165008545,,False,failed,Neither,score_deficit,0.6181818181818182,False
+l5_2_76,L5-2,B,B,shrubland,3.2692294120788574,,True,satisfied,Correct,score_deficit,0,False
+l5_2_77,L5-2,A,A,shrubland,3.9565956592559814,,True,satisfied,Correct,score_deficit,0,False
+l5_2_77,L5-2,B,A,forest,3.5057783126831055,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_78,L5-2,A,B,forest,6.208247661590576,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_78,L5-2,B,B,shrubland,3.7408666610717773,,True,satisfied,Correct,score_deficit,0,False
+l5_2_79,L5-2,A,A,forest,10.649970054626465,,True,satisfied,Correct,score_deficit,0,False
+l5_2_79,L5-2,B,A,shrubland,4.037045001983643,,False,failed,Neither,score_deficit,0.8,False
+l5_2_80,L5-2,A,B,shrubland,2.2894134521484375,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_80,L5-2,B,B,forest,6.546170711517334,,True,satisfied,Correct,score_deficit,0,False
+l5_2_81,L5-2,A,B,forest,4.764875888824463,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_81,L5-2,B,B,shrubland,5.220614910125732,,True,satisfied,Correct,score_deficit,0,False
+l5_2_82,L5-2,A,B,forest,4.128250598907471,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_82,L5-2,B,B,shrubland,4.515050888061523,,True,satisfied,Correct,score_deficit,0,False
+l5_2_83,L5-2,A,A,shrubland,3.9640254974365234,,True,satisfied,Correct,score_deficit,0,False
+l5_2_83,L5-2,B,A,forest,9.640384674072266,,False,failed,Neither,score_deficit,0.8,False
+l5_2_84,L5-2,A,A,forest,11.415986061096191,,True,satisfied,Correct,score_deficit,0,False
+l5_2_84,L5-2,B,A,forest,4.517574787139893,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_85,L5-2,A,B,shrubland,3.5683674812316895,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_85,L5-2,B,B,forest,6.8359456062316895,,True,satisfied,Correct,score_deficit,0,False
+l5_2_86,L5-2,A,B,shrubland,4.685935020446777,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_86,L5-2,B,B,forest,5.08866024017334,,True,satisfied,Correct,score_deficit,0,False
+l5_2_87,L5-2,A,B,forest,9.367177963256836,,True,failed,Semantic Only,score_deficit,0.6181818181818182,False
+l5_2_87,L5-2,B,B,forest,5.935131072998047,,True,satisfied,Correct,score_deficit,0,False
+l5_2_88,L5-2,A,A,shrubland,2.665367364883423,,True,satisfied,Correct,score_deficit,0,False
+l5_2_88,L5-2,B,A,forest,10.296224594116211,,False,failed,Neither,score_deficit,0.8,False
+l5_2_89,L5-2,A,B,shrubland,4.028789520263672,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_89,L5-2,B,B,forest,4.505246639251709,,True,satisfied,Correct,score_deficit,0,False
+l5_2_90,L5-2,A,B,shrubland,3.5067026615142822,,False,failed,Neither,score_deficit,0.8,False
+l5_2_90,L5-2,B,B,forest,9.873831748962402,,True,satisfied,Correct,score_deficit,0,False
+l5_2_91,L5-2,A,A,shrubland,3.811648368835449,,True,satisfied,Correct,score_deficit,0,False
+l5_2_91,L5-2,B,A,forest,5.882694244384766,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_92,L5-2,A,B,forest,2.7098236083984375,,True,failed,Semantic Only,score_deficit,0.8,False
+l5_2_92,L5-2,B,B,forest,11.855712890625,,True,satisfied,Correct,score_deficit,0,False
+l5_2_93,L5-2,A,A,forest,2.3212625980377197,,True,satisfied,Correct,score_deficit,0,False
+l5_2_93,L5-2,B,A,shrubland,3.039093494415283,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_94,L5-2,A,A,forest,5.427012920379639,,True,satisfied,Correct,score_deficit,0,False
+l5_2_94,L5-2,B,A,shrubland,2.219130754470825,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_95,L5-2,A,B,forest,4.359719753265381,,False,satisfied,Geometry Only,score_deficit,0,False
+l5_2_95,L5-2,B,B,shrubland,3.4773244857788086,,True,satisfied,Correct,score_deficit,0,False
+l5_3_0,L5-3,A,B,,,0.907952,False,failed,Neither,global_deficit,3.0049283735672416,False
+l5_3_0,L5-3,B,B,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_0,L5-3,C,B,,,0.848163,False,failed,Neither,global_deficit,2.819645157156769,False
+l5_3_1,L5-3,A,C,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_1,L5-3,B,C,,,0.997164,False,failed,Neither,global_deficit,0.0503998109782449,False
+l5_3_1,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.0087540472478715,False
+l5_3_2,L5-3,A,C,,,0.876285,False,failed,Neither,global_deficit,1.0222503180464186,False
+l5_3_2,L5-3,B,C,,,0.783765,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_2,L5-3,C,C,,,0.053173,True,failed,Correct,global_deficit,2.0222503180464186,False
+l5_3_3,L5-3,A,B,,,0.0,True,failed,Semantic Only,global_deficit,0.3768081113282072,False
+l5_3_3,L5-3,B,B,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_3,L5-3,C,B,,,0.0,True,failed,Semantic Only,global_deficit,1.0,False
+l5_3_7,L5-3,A,A,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_7,L5-3,B,A,,,0.966442,False,failed,Neither,global_deficit,1.1581314475985847,False
+l5_3_7,L5-3,C,A,,,0.184332,True,failed,Semantic Only,global_deficit,2.150059861594886,False
+l5_3_8,L5-3,A,B,,,0.987948,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_8,L5-3,B,B,,,0.0021269053527118043,True,failed,Correct,global_deficit,1.1599367514424004,False
+l5_3_8,L5-3,C,B,,,0.919178,False,failed,Neither,global_deficit,0.3174036525912548,False
+l5_3_9,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,2.2841845745095166,False
+l5_3_9,L5-3,B,A,,,0.968333,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_9,L5-3,C,A,,,1.0,False,failed,Neither,global_deficit,1.2900007137656482,False
+l5_3_10,L5-3,A,A,,,0.11591634172279333,True,failed,Correct,global_deficit,1.133530917034927,False
+l5_3_10,L5-3,B,A,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_10,L5-3,C,A,,,1.0,False,failed,Neither,global_deficit,0.0835692311656947,False
+l5_3_11,L5-3,A,B,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_11,L5-3,B,B,,,0.05742644452321872,True,failed,Correct,global_deficit,1.0028116213683225,False
+l5_3_11,L5-3,C,B,,,0.991611,False,failed,Neither,global_deficit,0.13826481937693538,False
+l5_3_12,L5-3,A,B,,,0.997873,False,failed,Neither,global_deficit,0.7723022942409055,False
+l5_3_12,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,2.102372546457881,False
+l5_3_12,L5-3,C,B,,,0.864705,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_13,L5-3,A,B,,,0.988893,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_13,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.0,False
+l5_3_13,L5-3,C,B,,,0.697743,False,failed,Neither,global_deficit,0.6165044104769881,False
+l5_3_14,L5-3,A,B,,,1.0,False,failed,Neither,global_deficit,0.4037422051534478,False
+l5_3_14,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.4037422051534478,False
+l5_3_14,L5-3,C,B,,,0.935011,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_15,L5-3,A,C,,,0.760369,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_15,L5-3,B,C,,,0.8940092165898618,False,failed,Neither,global_deficit,0.029970107386619396,False
+l5_3_15,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.022253882654108,False
+l5_3_16,L5-3,A,A,,,0.063807,True,failed,Correct,global_deficit,1.0,False
+l5_3_16,L5-3,B,A,,,0.944346,False,failed,Neither,global_deficit,0.15459865964420327,False
+l5_3_16,L5-3,C,A,,,0.888456,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_17,L5-3,A,A,,,0.0007089684509039348,True,failed,Correct,global_deficit,1.6608503846043614,False
+l5_3_17,L5-3,B,A,,,0.995037,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_17,L5-3,C,A,,,0.896491,False,failed,Neither,global_deficit,0.678774459212179,False
+l5_3_18,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,3.309766206822826,False
+l5_3_18,L5-3,B,A,,,1.0,False,failed,Neither,global_deficit,1.978950737991803,False
+l5_3_18,L5-3,C,A,,,0.836583,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_19,L5-3,A,A,,,0.036512,True,failed,Correct,global_deficit,1.0648970690859763,False
+l5_3_19,L5-3,B,A,,,0.966324,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_19,L5-3,C,A,,,0.944346,False,failed,Neither,global_deficit,0.1146122491239441,False
+l5_3_20,L5-3,A,B,,,0.949309,False,failed,Neither,global_deficit,1.1377371683710467,False
+l5_3_20,L5-3,B,B,,,0.014888,True,failed,Correct,global_deficit,2.0774829050723005,False
+l5_3_20,L5-3,C,B,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_23,L5-3,A,A,,,0.155855,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_23,L5-3,B,A,,,0.902044,False,failed,Neither,global_deficit,0.005153944645787778,False
+l5_3_23,L5-3,C,A,,,0.845327,False,failed,Neither,global_deficit,1.7737586919389106,False
+l5_3_24,L5-3,A,B,,,0.8039702233250621,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_24,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,2.928907380390658,False
+l5_3_24,L5-3,C,B,,,1.0,False,failed,Neither,global_deficit,1.388416024612678,False
+l5_3_25,L5-3,A,C,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_25,L5-3,B,C,,,0.9291031549096065,False,failed,Neither,global_deficit,0.455339333107242,False
+l5_3_25,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.0,False
+l5_3_26,L5-3,A,C,,,1.0,False,failed,Neither,global_deficit,0.9456477190504989,False
+l5_3_26,L5-3,B,C,,,0.868841,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_26,L5-3,C,C,,,0.006144,True,failed,Correct,global_deficit,1.9456477190504988,False
+l5_3_27,L5-3,A,C,,,0.83481,False,failed,Neither,global_deficit,3.962398473517055,False
+l5_3_27,L5-3,B,C,,,0.642916,False,failed,Neither,global_deficit,2.210164233799065,False
+l5_3_27,L5-3,C,C,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_28,L5-3,A,C,,,0.990074,False,failed,Neither,global_deficit,0.2307641770023369,False
+l5_3_28,L5-3,B,C,,,0.926622,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_28,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.230764177002337,False
+l5_3_29,L5-3,A,B,,,0.945882,False,failed,Neither,global_deficit,0.2998656026252109,False
+l5_3_29,L5-3,B,B,,,0.001063,True,failed,Correct,global_deficit,1.299865602625211,False
+l5_3_29,L5-3,C,B,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_30,L5-3,A,A,,,0.002836,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_30,L5-3,B,A,,,0.915278,False,failed,Neither,global_deficit,3.0,False
+l5_3_30,L5-3,C,A,,,0.845918,False,failed,Neither,global_deficit,3.372434221419353,False
+l5_3_31,L5-3,A,B,,,1.0,False,failed,Neither,global_deficit,1.4448727657162193,False
+l5_3_31,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,2.4207881875349813,False
+l5_3_31,L5-3,C,B,,,0.8677773839064161,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_32,L5-3,A,A,,,0.0014179369018078695,True,failed,Correct,global_deficit,1.3711254906159045,False
+l5_3_32,L5-3,B,A,,,0.99681,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_32,L5-3,C,A,,,0.956871,False,failed,Neither,global_deficit,0.39644702505862417,False
+l5_3_33,L5-3,A,C,,,1.0,False,failed,Neither,global_deficit,0.3167224793021987,False
+l5_3_33,L5-3,B,C,,,0.987593,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_33,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.3167224793021988,False
+l5_3_34,L5-3,A,A,,,0.062389,True,failed,Correct,global_deficit,0.7070745799277702,False
+l5_3_34,L5-3,B,A,,,0.867777,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_34,L5-3,C,A,,,0.761314,False,failed,Neither,global_deficit,3.1315188976847104,False
+l5_3_35,L5-3,A,B,,,0.86506,False,failed,Neither,global_deficit,0.5099911888937941,False
+l5_3_35,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.5099911888937942,False
+l5_3_35,L5-3,C,B,,,0.603214,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_36,L5-3,A,C,,,1.0,False,failed,Neither,global_deficit,0.15269200246398157,False
+l5_3_36,L5-3,B,C,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_36,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.0,False
+l5_3_37,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,1.1759899987561335,False
+l5_3_37,L5-3,B,A,,,0.87404,False,failed,Neither,global_deficit,0.09062445793999621,False
+l5_3_37,L5-3,C,A,,,0.848281,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_38,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,1.382007128715267,False
+l5_3_38,L5-3,B,A,,,0.964315,False,failed,Neither,global_deficit,0.38200712871526715,False
+l5_3_38,L5-3,C,A,,,0.804325,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_39,L5-3,A,C,,,0.978258,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_39,L5-3,B,C,,,0.737091,False,failed,Neither,global_deficit,0.25745805937164046,False
+l5_3_39,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.11063208120376,False
+l5_3_40,L5-3,A,B,,,0.785419,False,failed,Neither,global_deficit,0.6869973079588689,False
+l5_3_40,L5-3,B,B,,,0.099965,True,failed,Correct,global_deficit,1.0,False
+l5_3_40,L5-3,C,B,,,0.583717,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_41,L5-3,A,C,,,1.0,False,failed,Neither,global_deficit,0.13748609150866953,False
+l5_3_41,L5-3,B,C,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_41,L5-3,C,C,,,0.000945,True,failed,Correct,global_deficit,1.0646267148748514,False
+l5_3_42,L5-3,A,C,,,0.98653,False,failed,Neither,global_deficit,0.7848964921273576,False
+l5_3_42,L5-3,B,C,,,0.671984,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_42,L5-3,C,C,,,0.001536,True,failed,Correct,global_deficit,1.7848964921273576,False
+l5_3_44,L5-3,A,C,,,0.780574,False,failed,Neither,global_deficit,1.7706118368581907,False
+l5_3_44,L5-3,B,C,,,0.679192,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_44,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,2.8675495373267035,False
+l5_3_45,L5-3,A,C,,,1.0,False,failed,Neither,global_deficit,0.8490369302679307,False
+l5_3_45,L5-3,B,C,,,0.971287,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_45,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.7936100404827937,False
+l5_3_47,L5-3,A,B,,,0.998937,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_47,L5-3,B,B,,,0.0007089684509039348,True,failed,Correct,global_deficit,2.285504510174114,False
+l5_3_47,L5-3,C,B,,,0.954272,False,failed,Neither,global_deficit,1.4081052002809145,False
+l5_3_48,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,1.1995765144659556,False
+l5_3_48,L5-3,B,A,,,0.890701,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_48,L5-3,C,A,,,1.0,False,failed,Neither,global_deficit,0.18149872745731563,False
+l5_3_50,L5-3,A,A,,,0.025168,True,failed,Correct,global_deficit,1.014843044830007,False
+l5_3_50,L5-3,B,A,,,1.0,False,failed,Neither,global_deficit,0.19017505437053692,False
+l5_3_50,L5-3,C,A,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_51,L5-3,A,C,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_51,L5-3,B,C,,,0.809287,False,failed,Neither,global_deficit,0.6815065741466322,False
+l5_3_51,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,1.3039600395014228,False
+l5_3_52,L5-3,A,B,,,0.999764,False,failed,Neither,global_deficit,0.0610398903772712,False
+l5_3_52,L5-3,B,B,,,0.1662531017369727,True,failed,Correct,global_deficit,1.061039890377271,False
+l5_3_52,L5-3,C,B,,,0.922604,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_54,L5-3,A,B,,,0.890583,False,failed,Neither,global_deficit,0.22740420538255868,False
+l5_3_54,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.2274042053825587,False
+l5_3_54,L5-3,C,B,,,0.756351,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_55,L5-3,A,B,,,0.85927,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_55,L5-3,B,B,,,0.0003544842254519674,True,failed,Correct,global_deficit,1.0,False
+l5_3_55,L5-3,C,B,,,1.0,False,failed,Neither,global_deficit,0.18405397815999272,False
+l5_3_56,L5-3,A,C,,,0.838592,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_56,L5-3,B,C,,,1.0,False,failed,Neither,global_deficit,1.2766176967952527,False
+l5_3_56,L5-3,C,C,,,0.001536,True,failed,Correct,global_deficit,2.1153348563709873,False
+l5_3_58,L5-3,A,A,,,0.164008,True,failed,Correct,global_deficit,1.0111255884146475,False
+l5_3_58,L5-3,B,A,,,0.998818,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_58,L5-3,C,A,,,0.808224,False,failed,Neither,global_deficit,1.3431163217378135,False
+l5_3_59,L5-3,A,C,,,0.978495,False,failed,Neither,global_deficit,1.2291847164243332,False
+l5_3_59,L5-3,B,C,,,0.796408,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_59,L5-3,C,C,,,0.023869,True,failed,Correct,global_deficit,2.543588125554298,False
+l5_3_60,L5-3,A,B,,,0.999882,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_60,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,2.0310287070511506,False
+l5_3_60,L5-3,C,B,,,0.977313,False,failed,Neither,global_deficit,0.06771348965984643,False
+l5_3_61,L5-3,A,B,,,0.996101,False,failed,Neither,global_deficit,2.1570827132308055,False
+l5_3_61,L5-3,B,B,,,0.119461,True,failed,Correct,global_deficit,3.5526800170044055,False
+l5_3_61,L5-3,C,B,,,0.9301666075859625,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_62,L5-3,A,B,,,1.0,False,failed,Neither,global_deficit,0.02467345595655443,False
+l5_3_62,L5-3,B,B,,,0.197566,True,failed,Correct,global_deficit,1.0246734559565545,False
+l5_3_62,L5-3,C,B,,,0.994446,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_63,L5-3,A,B,,,0.997637,False,failed,Neither,global_deficit,0.3812933896624781,False
+l5_3_63,L5-3,B,B,,,0.147347,True,failed,Correct,global_deficit,1.352609587472696,False
+l5_3_63,L5-3,C,B,,,0.927213,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_64,L5-3,A,C,,,0.0,True,failed,Semantic Only,global_deficit,1.9987154246400485,False
+l5_3_64,L5-3,B,C,,,0.783883,False,failed,Neither,global_deficit,0.024535506574307534,False
+l5_3_64,L5-3,C,C,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_65,L5-3,A,B,,,0.981094,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_65,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.29360633356064,False
+l5_3_65,L5-3,C,B,,,0.863169,False,failed,Neither,global_deficit,0.3531649519914109,False
+l5_3_66,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,1.8259645942034188,False
+l5_3_66,L5-3,B,A,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_66,L5-3,C,A,,,1.0,False,failed,Neither,global_deficit,0.21654108532873967,False
+l5_3_67,L5-3,A,A,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_67,L5-3,B,A,,,0.936429,False,failed,Neither,global_deficit,2.011217840305701,False
+l5_3_67,L5-3,C,A,,,0.871322,False,failed,Neither,global_deficit,2.3523002459777995,False
+l5_3_69,L5-3,A,C,,,0.921068,False,failed,Neither,global_deficit,0.09003111619611448,False
+l5_3_69,L5-3,B,C,,,0.9315845444877703,False,failed,Neither,global_deficit,2.8619024145675516,False
+l5_3_69,L5-3,C,C,,,0.0,True,satisfied,Correct,global_deficit,0.0,False
+l5_3_70,L5-3,A,A,,,0.000945,True,failed,Correct,global_deficit,1.3138374729409827,False
+l5_3_70,L5-3,B,A,,,1.0,False,failed,Neither,global_deficit,0.37624214652777876,False
+l5_3_70,L5-3,C,A,,,0.998937,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_74,L5-3,A,A,,,0.08035,True,failed,Correct,global_deficit,2.0272700538873853,False
+l5_3_74,L5-3,B,A,,,0.998346,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_74,L5-3,C,A,,,0.747844,False,failed,Neither,global_deficit,2.7684763369296723,False
+l5_3_75,L5-3,A,A,,,0.000354,True,failed,Correct,global_deficit,0.9880728978708048,False
+l5_3_75,L5-3,B,A,,,0.608295,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_75,L5-3,C,A,,,1.0,False,failed,Neither,global_deficit,0.07497115358120139,False
+l5_3_76,L5-3,A,B,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_76,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.8706191912068235,False
+l5_3_76,L5-3,C,B,,,1.0,False,failed,Neither,global_deficit,0.5449314990269846,False
+l5_3_77,L5-3,A,A,,,0.002481,True,failed,Correct,global_deficit,1.007941898740791,False
+l5_3_77,L5-3,B,A,,,0.967033,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_77,L5-3,C,A,,,0.947418,False,failed,Neither,global_deficit,0.12916296994137982,False
+l5_3_78,L5-3,A,C,,,0.924259,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_78,L5-3,B,C,,,0.641970932293513,False,failed,Neither,global_deficit,1.0749208676288173,False
+l5_3_78,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,2.196087615619142,False
+l5_3_79,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,2.976532790138883,False
+l5_3_79,L5-3,B,A,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_79,L5-3,C,A,,,0.990902,False,failed,Neither,global_deficit,1.967129994738293,False
+l5_3_80,L5-3,A,A,,,0.0,True,failed,Correct,global_deficit,1.0,False
+l5_3_80,L5-3,B,A,,,1.0,False,failed,Neither,global_deficit,0.22245244781131868,False
+l5_3_80,L5-3,C,A,,,0.853244,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_81,L5-3,A,A,,,0.172988,True,failed,Correct,global_deficit,1.5994784483921882,False
+l5_3_81,L5-3,B,A,,,0.895073,False,failed,Neither,global_deficit,0.6788543055295351,False
+l5_3_81,L5-3,C,A,,,0.621765,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_82,L5-3,A,B,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_82,L5-3,B,B,,,0.028477,True,failed,Correct,global_deficit,1.0,False
+l5_3_82,L5-3,C,B,,,1.0,False,failed,Neither,global_deficit,0.10317037902273316,False
+l5_3_83,L5-3,A,A,,,0.063453,True,failed,Correct,global_deficit,1.0067875618284603,False
+l5_3_83,L5-3,B,A,,,0.95049,False,failed,Neither,global_deficit,0.006787561828460326,False
+l5_3_83,L5-3,C,A,,,0.811414,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_85,L5-3,A,C,,,0.736027,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_85,L5-3,B,C,,,0.0,True,failed,Semantic Only,global_deficit,1.0,False
+l5_3_85,L5-3,C,C,,,0.0,True,failed,Correct,global_deficit,0.2959697056378483,False
+l5_3_86,L5-3,A,B,,,0.999764,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_86,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.2884638680181117,False
+l5_3_86,L5-3,C,B,,,0.922722,False,failed,Neither,global_deficit,0.32967036677409495,False
+l5_3_88,L5-3,A,B,,,0.976604,False,failed,Neither,global_deficit,0.3285054818781823,False
+l5_3_88,L5-3,B,B,,,0.145929,True,failed,Correct,global_deficit,1.0,False
+l5_3_88,L5-3,C,B,,,1.0,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_89,L5-3,A,C,,,0.980976,False,failed,Neither,global_deficit,0.0884361511550939,False
+l5_3_89,L5-3,B,C,,,0.949427,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_89,L5-3,C,C,,,0.150301,True,failed,Correct,global_deficit,1.0,False
+l5_3_90,L5-3,A,B,,,0.993619,False,satisfied,Geometry Only,global_deficit,0.0,False
+l5_3_90,L5-3,B,B,,,0.0,True,failed,Correct,global_deficit,1.5181711428680404,False
+l5_3_90,L5-3,C,B,,,0.820749,False,failed,Neither,global_deficit,0.6304141251996834,False
+l5_3_91,L5-3,A,B,,,0.999173,False,failed,Neither,global_deficit,0.6319239186293808,False
+l5_3_91,L5-3,B,B,,,0.187877,True,failed,Correct,global_deficit,1.6034449921108642,False
+l5_3_91,L5-3,C,B,,,0.839419,False,satisfied,Geometry Only,global_deficit,0.0,False

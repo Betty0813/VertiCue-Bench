@@ -1,0 +1,47 @@
+{
+  "ae3_output": "outputs/statistical_analysis/v2_20261125_tool_once",
+  "source_metadata": "docs/metadata/files.csv",
+  "conditions": [
+    "Raw",
+    "RGB-only",
+    "Tool",
+    "Oracle"
+  ],
+  "pairs": [
+    [
+      "RGB-only",
+      "Raw"
+    ],
+    [
+      "Raw",
+      "Tool"
+    ],
+    [
+      "Tool",
+      "Oracle"
+    ]
+  ],
+  "ecoregions": {
+    "6": {
+      "en": "Central California Foothills and Coastal Mountains",
+      "zh": "Central California Hills and Coastal Mountains"
+    },
+    "8": {
+      "en": "Southern California Mountains",
+      "zh": "Southern California Hills."
+    },
+    "85": {
+      "en": "Southern California/Northern Baja Coast",
+      "zh": "Southern California.\uff0fThe coast of California."
+    }
+  },
+  "major_landcover_codes": [
+    "11",
+    "41",
+    "52",
+    "71"
+  ],
+  "small_stratum_n": 20,
+  "min_scene_clusters": 2,
+  "notes": "Main equal-class analysis uses all represented source land-cover classes. The four classes in the original Appendix Table 7 provide a sensitivity analysis. Bootstrap draws and seed are read from the selected AE-3 output."
+}

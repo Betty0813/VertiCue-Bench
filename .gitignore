@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.env
+.venv/
+outputs/
+eval/eval_results*/
+Open_model/
+RS_model/
+data/chm/
+data/naip/
+*.tar

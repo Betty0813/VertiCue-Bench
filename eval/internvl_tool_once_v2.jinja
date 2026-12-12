@@ -1,0 +1,48 @@
+{# Preserve InternVL image placeholders; add Qwen/Hermes tool definitions and history. #}
+{%- macro render_content(content) -%}
+{%- if content is string -%}
+{{- content -}}
+{%- elif content is iterable and content is not mapping -%}
+{%- for part in content -%}
+{%- if part.type == 'image' -%}{{- '<image>\n' -}}
+{%- elif part.type == 'video' -%}{{- '<video>\n' -}}
+{%- elif part.type == 'text' -%}{{- part.text -}}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endmacro -%}
+{{- '<|im_start|>system\n' -}}
+{%- if messages and messages[0].role == 'system' -%}
+{{- render_content(messages[0].content) -}}
+{%- endif -%}
+{%- if tools -%}
+{{- '\n\n# Tools\nYou have access to the following function. Its description and parameter definitions are provided below.\n<tools>\n' -}}
+{%- for tool in tools -%}
+{{- tool | tojson -}}{{- '\n' -}}
+{%- endfor -%}
+{{- '</tools>\nWhen the API requests a function call, produce a JSON object containing that function\'s arguments. After a tool response, answer the user\'s question using its result. Previous tool calls are represented inside <tool_call> tags; tool results are inside <tool_response> tags.\n' -}}
+{%- endif -%}
+{{- '<|im_end|>\n' -}}
+{%- for message in messages -%}
+{%- if not (loop.first and message.role == 'system') -%}
+{%- if message.role == 'tool' -%}
+{{- '<|im_start|>user\n<tool_response>\n' -}}
+{{- render_content(message.content) -}}
+{{- '\n</tool_response><|im_end|>\n' -}}
+{%- else -%}
+{{- '<|im_start|>' ~ message.role ~ '\n' -}}
+{{- render_content(message.content) -}}
+{%- if message.role == 'assistant' and message.tool_calls -%}
+{%- for call in message.tool_calls -%}
+{%- set function = call.function if call.function is defined else call -%}
+{{- '\n<tool_call>\n{"name": ' -}}{{- function.name | tojson -}}{{- ', "arguments": ' -}}
+{%- if function.arguments is string -%}{{- function.arguments -}}
+{%- else -%}{{- function.arguments | tojson -}}{%- endif -%}
+{{- '}\n</tool_call>' -}}
+{%- endfor -%}
+{%- endif -%}
+{{- '<|im_end|>\n' -}}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}{{- '<|im_start|>assistant\n' -}}{%- endif -%}

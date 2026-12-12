@@ -40,9 +40,16 @@ python eval/evaluate.py --help
 ### Download and extraction
 
 Download the benchmark assets from [VertiCue-Bench on Hugging Face](https://huggingface.co/datasets/Jing813/VertiCue-Bench).
-After extraction, place the dataset folders directly under the repository's
-data directory. For example, the main benchmark assets should be in
-`data/VertiCueBench/`, with `data/` next to `eval/` at the repository root.
+The dataset is available as a directory tree. Run these commands from the
+repository root to download it.
+
+```bash
+python -m pip install huggingface_hub
+hf download Jing813/VertiCue-Bench --repo-type dataset "--include=data/**" --local-dir .
+```
+
+If you download the assets separately, place the four dataset folders
+directly under `data/` next to `eval/` at the repository root.
 
 Dataset names match between `eval/eval_data/` and `data/`.
 The former holds per-task `QA_*.jsonl` files. Every QA record provides the

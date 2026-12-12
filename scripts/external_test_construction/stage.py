@@ -14,10 +14,11 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts/dataset_construction'))
-from sources import jsonl, options, read_jsonl, sha, write_json
+from sources import jsonl, options, read_jsonl, write_json
 from pack import qa_builder
 
 DEFAULT = ROOT/'configs/external_v2.yaml'
+BUILD_CONFIG = ROOT/'configs/dataset_build.yaml'
 RENDER = {
     'L1-1':'render_preview','L1-2':'render_preview','L1-3':'render_preview','L1-4':'render_preview',
     'L2-1':'render_preview_l2','L2-2':'render_preview_l2','L2-3':'render_preview_l2_quadrant','L2-4':'render_preview_l2',
@@ -31,19 +32,24 @@ def settings(path):
     base = ROOT/'outputs/dataset_builds'
     parent, out = (base/cfg[key] for key in ('parent_version','dataset_version'))
     assert parent != out
-    base_cfg = options(parent/'config_snapshot/frozen.json')
+    snapshot = parent/'config_snapshot/frozen.json'
+    base_cfg = options(snapshot if snapshot.is_file() else BUILD_CONFIG)
+    if base_cfg['version'] != cfg['parent_version']:
+        raise ValueError(f"The candidate-pool configuration must match {cfg['parent_version']}.")
     assert cfg['source_cap'] == base_cfg['external_source_cap']
     return cfg, base_cfg, parent, out
 
 
 def before(parent):
-    return read_jsonl(parent/'external_manifest.jsonl')
-
-
-def archive(parent):
-    paths = sorted((parent/'counterfactual_l5').rglob('*'))
-    paths.append(parent/'cf_triplet_manifest.jsonl')
-    return {str(x.relative_to(parent)):sha(x) for x in paths if x.is_file()}
+    generated = parent/'external/external_manifest.jsonl'
+    if not generated.is_file():
+        generated = parent/'external_manifest.jsonl'
+    if not generated.is_file():
+        raise FileNotFoundError(
+            f"Generate the seed external pool at {parent} with "
+            "scripts/dataset_construction/run.py --stage external before staging candidates."
+        )
+    return read_jsonl(generated)
 
 
 def source_rows(cfg, base_cfg, parent):
@@ -51,9 +57,14 @@ def source_rows(cfg, base_cfg, parent):
     refs = [cache/'sources.jsonl', *sorted((parent/'source_manifests').glob(cfg['region']+'*.jsonl'))]
     known = {}
     for f in refs:
+        if not f.is_file():
+            continue
         for row in read_jsonl(f):
             assert row['region_id'] == cfg['region']
-            known[row['source_id']] = row
+            if not base_cfg.get('external_require_full_chm') or row['chm_valid']==1.0:
+                known[row['source_id']] = row
+    if not known:
+        raise FileNotFoundError(f"No source pairs found under {cache}. Run sources.py first.")
     return list(known.values())
 
 
@@ -72,14 +83,10 @@ def gt_references(gt, by_chm):
 
 
 def stage(cfg, base_cfg, parent, out, tasks=None, round_num=1):
-    out.mkdir(parents=True,exist_ok=True)
-    cf_hash = out/'audit'/'counterfactual_sha256_before.json'
-    if not cf_hash.is_file():
-        write_json(cf_hash,archive(parent))
-        print('Frozen existing counterfactual inventory',flush=True)
     old = before(parent)
-    only = tasks or [t for t in cfg['task_order'] if t in RENDER and sum(x['task']==t for x in old)<cfg['quotas'][t]]
     sources = source_rows(cfg,base_cfg,parent)
+    out.mkdir(parents=True,exist_ok=True)
+    only = tasks or [t for t in cfg['task_order'] if t in RENDER and sum(x['task']==t for x in old)<cfg['quotas'][t]]
     by_chm = {pathify(r['chm_path']):r['source_id'] for r in sources}
     for task in only:
         build_task(cfg,base_cfg,out,task,round_num,sources,by_chm)

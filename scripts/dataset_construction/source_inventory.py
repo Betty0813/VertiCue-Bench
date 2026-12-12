@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def read_jsonl(p):
-    with p.open() as f:
+    with p.open(encoding="utf-8-sig") as f:
         return [json.loads(l) for l in f if l.strip()]
 
 def source_stem(filename):

@@ -57,6 +57,7 @@
     "naip_sample_bytes": 33554432
   },
   "external_source_cap": 2,
+  "external_require_full_chm": true,
   "cf_source_cap": 4,
   "external": {
     "L1-1": 12,

@@ -26,7 +26,7 @@ The example below writes into an output directory.
 
 ```bash
 python scripts/build_wildbench_qa.py \
-  --data_root "$VERTICUE_SOURCE_ROOT" --out outputs/rebuilt_main_qa
+  --data_root "${VERTICUE_SOURCE_ROOT:-data}" --out outputs/rebuilt_main_qa
 ```
 
 [dataset_construction/run.py](../scripts/dataset_construction/run.py) uses
@@ -41,14 +41,55 @@ Raw and Oracle QA match the corresponding GT records, run
 released [reviewed L5 records](metadata/reviewed_l5_candidates.csv) provide
 final land-cover labels, mask-based mean heights, and water fractions.
 
-The L1 builders and [dataset_refinement/](../scripts/dataset_refinement/)
-include counterfactual height editing and verification. The release organizes
+### Independent test construction
+
+Use the released external QA and spatial GT to reproduce the reported test
+inputs. To build an independent set from source imagery, first download
+and extract the UTM 16 groups in the [source guide](source_dataset.md).
+The source root must contain both `chm/` and `naip/`.
+
+```bash
+python scripts/dataset_construction/sources.py --region epa54 --source-root "${VERTICUE_SOURCE_ROOT:-data}"
+python scripts/dataset_construction/run.py --stage external --region epa54
+python scripts/external_test_construction/stage.py
+python scripts/external_test_construction/assemble.py --pack
+```
+
+The seed and candidate pools are created under `outputs/dataset_builds/`.
+The assembly step selects the task and answer quotas from
+[`external_v2.yaml`](../configs/external_v2.yaml). If a quota is unfilled,
+generate another candidate round with `stage.py --round 2` and rerun
+assembly. Use the published sample IDs for the paper's evaluation.
+
+### Counterfactual construction
+
+The [L1 builders](../scripts/gt_l1_build.py) and [L5 height
+editors](../scripts/dataset_construction/l5.py) implement the numerical
+interventions. The L5 editors use vegetation-shaped supports with
+parameters in [`counterfactual_natural_v5.yaml`](../configs/counterfactual_natural_v5.yaml).
+The release organizes
 both levels by Baseline, Flip, and Placebo. The
 [triplet manifest](metadata/counterfactual_triplets.csv) relates the versions
 to their question IDs. [The source-pair manifest](metadata/counterfactual_source_pairs.csv)
 provides the L1 raster provenance. The L5 GT indexes provide the source
 raster and candidate references for each variant. Evaluation assets and the edited numerical CHM
 and mask files are under `data/counterfactual/assets/`.
+
+Validate the released question IDs and GT with `source_inventory.py`. Use
+the same Oracle generator as for the main benchmark to regenerate
+measurements for the released variants. Set `VERTICUE_SOURCE_ROOT` for
+the original CHM and NAIP rasters if they are stored outside `data/`.
+
+```bash
+python scripts/dataset_construction/source_inventory.py
+python scripts/oracle_generation/generate_oracle.py \
+  --input-dir eval/eval_data/counterfactual/L5/flip \
+  --gt-index data/counterfactual/tool_assets/L5/flip/gt_index.jsonl \
+  --output-dir outputs/rebuilt_oracle/L5/flip
+```
+
+Use the corresponding level and variant in all three paths for another
+counterfactual condition.
 
 ## Threshold Selection
 

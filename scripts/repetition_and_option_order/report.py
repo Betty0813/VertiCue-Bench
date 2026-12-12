@@ -23,7 +23,7 @@ def summarize(group, qids, runs, scored, complete):
         a[f"{run}_saved"] = sum(r["has_response"] for r in rows)
         a[f"{run}_valid"] = sum(r["answer_content_id"] is not None for r in rows)
         a[f"{run}_accuracy_pct"] = percent(sum(r["correct"] for r in rows), len(qids)) if complete[run] else None
-    if not all(complete[r] for r in runs):
+    if not qids or not all(complete[r] for r in runs):
         return a
     accuracies = [100*sum(scored[run][q]["correct"] for q in qids)/len(qids) for run in runs]
     a["mean_accuracy_pct"] = round(mean(accuracies), 4)
@@ -50,7 +50,7 @@ def score_runs(out, cfg, meta, choices):
         results = out/"runs"/run/cfg["model"]
         working = out/"runs"/run
         runsig = working/"run_status.json"
-        status = json.loads(runsig.read_text()) if runsig.exists() else {}
+        status = json.loads(runsig.read_text(encoding="utf-8")) if runsig.exists() else {}
         from_archive = run == "reference"
         if from_archive:
             assert historic.keys() == qa.keys()
@@ -59,7 +59,7 @@ def score_runs(out, cfg, meta, choices):
         failures = {}
         log = working/"eval.log"
         if log.is_file():
-            for line in log.open(errors="replace"):
+            for line in log.open(encoding="utf-8", errors="replace"):
                 match = re.search(r"\[FAIL\]\s+(\S+):\s*(.*)", line)
                 if match:
                     failures[match[1]] = match[2][:350]
@@ -124,67 +124,66 @@ def report(out):
     write_csv(out/"run_issues.csv",[r for r in observations if r["status"] not in ("correct","wrong")])
     counts={r:dict(Counter(x["status"] for x in val.values())) for r,val in scored.items()}
     write_json(out/"run_completion.json",{"finished_pass":complete,"counts":counts})
-    lines=[
-        "# AE-3 Duplicate as usual and maintain a robust sequence of options", "",
-        "Qwen3.5-9B In the past VertiCue-Bench It’s... Raw Runs on condition. The same settings use the subject and a original preview map。"
-        "The base reference is the same as the original base file. Qwen3.5-9B Raw Answer. The number of the question. GT Checked on a subject-by-question basis, original request details not left on file。"
-        "Two backsliding and two recalculating this freeze settings。", "",
-        "Two times, they’re all back together. 1,534 Title、17 . Recalculate the pre-freezing loop shift, the image and the subject remain unchanged。"
-        "282 Do-di choose one for the other.，188 One for the three. 884 One for the four, two different shifts.。"
-        "HT and RHR Each 90 You can press the word. T/F Answer the full sequence. Do not participate in the reordering.。", "",
-        "Use uniform local rules for rating. The option letter maps the answer first ID，More correctness and consistency.。"
-        "The accuracy rate is fully consistent with the distribution number. Missing, failing or invalid answers are not counted as correct or consistent。"
-        "The rate of change is shown in both the full denominator and the effective matching denominator. The standard deviation is the standard deviation of the sample and the unit of points is the percentage point.。", "",
-        "| Run | Distribution of questions | Saved non-empty answer | Invalid answer | Missing or Failed | Batch Status |",
+    choice_counts = Counter(len(record["options"]) for record in choices.values())
+    lines = [
+        "# Repeated inference and option-order robustness", "",
+        f"The Raw reference and two repeat runs for {cfg['model']} use the same "
+        f"{len(qa):,} questions across {len(tasks)} subtasks.",
+        f"The option-order experiment covers {len(choices):,} single-choice questions "
+        f"({choice_counts[2]:,} with two options, {choice_counts[3]:,} with three, "
+        f"and {choice_counts[4]:,} with four). Two-option questions have one alternative "
+        "order. The other single-choice questions have two. True/false judgments and "
+        "full rankings appear in the repeat experiment.", "",
+        "Answers are matched by content after each permutation. Accuracy and agreement "
+        "use the full number of questions in each group. The CSV reports include "
+        "answer changes across all questions and across valid pairs. Standard deviations "
+        "are sample standard deviations in percentage points.", "",
+        "| Run | Questions | Saved non-empty answers | Invalid answers | Missing or failed | Status |",
         "|---|---:|---:|---:|---:|---|",
     ]
-    for run,n in cfg["run_counts"].items():
-        c=counts[run]
-        saved=sum(r["has_response"] for r in scored[run].values())
-        lines.append(f"| {run} | {n} | {saved} | {c.get('invalid_answer',0)} | "
-                     f"{n-saved} | {'loaded in history Raw' if run=='reference' else 'This cycle has been evaluated' if complete[run] else 'To be completed'} |")
-    lines.extend(["","## Outcome",""])
-    if all(complete.values()):
-        r=repeat[0]
+    for run, n in cfg["run_counts"].items():
+        saved = sum(row["has_response"] for row in scored[run].values())
+        status = "Reference" if run == "reference" else "Complete" if complete[run] else "Pending"
+        lines.append(f"| {run} | {n} | {saved} | {counts[run].get('invalid_answer', 0)} | "
+                     f"{n - saved} | {status} |")
+
+    lines.extend(["", "## Results", ""])
+    if all(complete[run] for run in rpt):
+        summary = repeat[0]
         lines.append(
-            f"The overall accuracy of the original three rounds was the same. {r['reference_accuracy_pct']:.2f}%、"
-            f"{r['run_repeat_1_accuracy_pct']:.2f}% and {r['run_repeat_2_accuracy_pct']:.2f}%。"
-            f"Mean {r['mean_accuracy_pct']:.2f}%，Sample standard deviation {r['sample_sd_pp']:.2f} Percentage，"
-            f"Three rounds of answers are exactly the same. {r['agree_all_pct']:.2f}%。"
+            f"Raw accuracy was {summary['reference_accuracy_pct']:.2f}%, "
+            f"{summary['run_repeat_1_accuracy_pct']:.2f}%, and "
+            f"{summary['run_repeat_2_accuracy_pct']:.2f}% across the three runs. "
+            f"The mean was {summary['mean_accuracy_pct']:.2f}% with sample SD "
+            f"{summary['sample_sd_pp']:.2f} percentage points. Answer content agreed "
+            f"across all three runs for {summary['agree_all_pct']:.2f}% of questions."
         )
-        order_summaries={d["scope"]:d for d in shuffled}
-        for key,label in (("N2_common","Two-way."),("N3_N4_common","One and four.")):
-            s=order_summaries[key]
-            lines.append(f"{label}Common Set of Topics {s['n']} question, average accuracy per table {s['mean_accuracy_pct']:.2f}%，"
-                         f"Standard deviation {s['sample_sd_pp']:.2f} The answer is exactly the same. {s['agree_all_pct']:.2f}%。")
-        top=sorted((d for d in shuffled if d["scope"] in tasks),key=lambda x:x["agree_all_pct"])
-        lines.extend(["", f"Sort by content consistency rate，{top[0]['scope']} Minimum（{top[0]['agree_all_pct']:.2f}%），"
-                      f"{top[-1]['scope']} Highest（{top[-1]['agree_all_pct']:.2f}%）。"
-                      "Recalculates the result to include running fluctuations.。", "",
-                      "## Reply Paragraph", "",
-                      f"We repeated Qwen3.5-9B under the Raw condition on all 1,534 questions across all 17 subtasks. "
-                      f"Across the archived Raw reference and two independent repeat runs, the overall accuracy was "
-                      f"{r['mean_accuracy_pct']:.2f}% on average (sample SD {r['sample_sd_pp']:.2f} percentage points), "
-                      f"and {r['agree_all_pct']:.2f}% of questions had identical answer content in all three runs. "
-                      "We also evaluated prespecified cyclic option permutations on applicable single-choice questions. "
-                      f"Answer-content agreement across permutations was {order_summaries['N2_common']['agree_all_pct']:.2f}% "
-                      f"for binary choices and {order_summaries['N3_N4_common']['agree_all_pct']:.2f}% for three- and four-option choices. "
-                      "We retained the original form of true/false judgments and full rankings in the repeat experiment. "
-                      "These results apply to this representative model under the Raw condition and complement our paired uncertainty analysis.",
-                      "", "Chinese Contrast", "",
-                      f"We’re all here. 1,534 Title and conclusion 17 The mission has been resumed. Qwen3.5-9B It’s... Raw Condition。"
-                      f"History Raw Average accuracy of reference and two independent returns {r['mean_accuracy_pct']:.2f}%，"
-                      f"Sample standard deviation is {r['sample_sd_pp']:.2f} Percentage, three rounds of complete consistency of responses {r['agree_all_pct']:.2f}%。"
-                      f"The two-option consistency rate after the pre-freezing option is rotated {order_summaries['N2_common']['agree_all_pct']:.2f}%，"
-                      f"One to four. One to one. {order_summaries['N3_N4_common']['agree_all_pct']:.2f}%。"
-                      "The question of judgement and sorting is kept as the original for the recovery. The results apply to the representative model. Raw Conditions and addition of existing matching uncertainty analysis。"])
     else:
-        lines.append("The required operation is not yet ready. The statistical table retains one-wheel field, and the cross-operational statistics and the Chinese-English-language number responses will be generated after the respective output is ready。")
-    lines.extend(["","## Documentation","",
-                  "- [Freezing Settings](frozen_config.json)、[Reference to verification](historical_reference_audit.json)、[History Raw](reference_raw.jsonl)、[Title and list of pictures](input_manifest.jsonl)",
-                  "- [Option Double Map](option_mapping.jsonl)、[Migration distribution statistics](shift_distribution.csv)、[Not applicable](excluded_from_shuffles.csv)",
-                  "- [Duplicate](repeat_statistics.csv)、[Goodness of the option](shuffle_statistics.csv)、[Harmonization of problem-by-issue results](per_question_results.csv)、[Anomalous records](run_issues.csv)",
-                  "- [Run Description](README.md)"])
+        lines.append("Repeat-run comparisons are pending.")
+
+    order_groups = {row["scope"]: row for row in shuffled}
+    for key, label in (("N2_common", "Two-option questions"),
+                       ("N3_N4_common", "Three- and four-option questions")):
+        summary = order_groups[key]
+        if "agree_all_pct" in summary:
+            lines.append(
+                f"{label} covered {summary['n']:,} questions. Mean accuracy was "
+                f"{summary['mean_accuracy_pct']:.2f}% with sample SD "
+                f"{summary['sample_sd_pp']:.2f} percentage points. Answer content "
+                f"agreed across all evaluated orders for {summary['agree_all_pct']:.2f}%."
+            )
+        elif summary["n"]:
+            lines.append(f"{label} have pending comparisons.")
+
+    lines.extend([
+        "", "## Output files", "",
+        "- [Repeat statistics](repeat_statistics.csv)",
+        "- [Option-order statistics](shuffle_statistics.csv)",
+        "- [Per-question results](per_question_results.csv)",
+        "- [Incomplete or invalid responses](run_issues.csv)",
+        "- [Frozen inputs and settings](frozen_config.json)",
+        "- [Option mapping](option_mapping.jsonl)",
+    ])
     (out/"AE3_Rehearsal report on the same run and options.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
     print("AE-3 report generated",complete,flush=True)
 

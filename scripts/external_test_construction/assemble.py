@@ -15,7 +15,8 @@ from PIL import Image
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
-from stage import (DEFAULT, ROOT, RENDER, before, gt_key, jsonl, pathify, read_jsonl, settings, sha, source_rows, write_json)
+from stage import (DEFAULT, ROOT, RENDER, before, gt_key, jsonl, pathify, read_jsonl, settings, source_rows, write_json)
+from sources import sha
 from pack import VARIANTS, allowed_request, native, paint, qa_builder, question, task_files
 sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "scripts/oracle_generation")]
 import chm_tool
@@ -259,4 +260,7 @@ if __name__=='__main__':
     src={r['source_id']:r for r in source_rows(cfg,base,parent)}
     selected,old,counts=plan(cfg,parent,out,src)
     if a.pack:
+        missing = {task: count-counts[task] for task,count in cfg['quotas'].items() if counts[task]<count}
+        if missing:
+            raise ValueError(f"Unfilled external quotas: {missing}. Generate another candidate round with stage.py.")
         pack(cfg,base,out,parent,selected)

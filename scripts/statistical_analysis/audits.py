@@ -2,17 +2,15 @@
 from __future__ import annotations
 
 import ast
-import csv
 import json
 from collections import Counter
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps, ImageDraw
 import rasterio
 
-from core import REPO, canon_gt, jsonl, question, sha, unique, write_csv, write_json
+from core import REPO, canon_gt, jsonl, question, sha, unique, write_csv
 
 GT = REPO/'data/VertiCueBench'
 QA = REPO/'eval/eval_data'
@@ -71,7 +69,7 @@ def make_datasets():
 
 def layout_map(main,var):
     p = REPO/'data/Variant_Robustness/variant_final_match_report.json'
-    report = json.loads(p.read_text())['tasks']
+    report = json.loads(p.read_text(encoding="utf-8-sig"))['tasks']
     mapped={}
     for task,r in report.items():
         prefix=task.lower().replace('-','_')
@@ -89,7 +87,7 @@ def layout_map(main,var):
 def functions():
     p=REPO/'eval/utils.py'
     names={'_relative_image_paths_for_record','build_user_prompt','build_user_prompt_close'}
-    nodes=[x for x in ast.parse(p.read_text()).body if isinstance(x,ast.FunctionDef) and x.name in names]
+    nodes=[x for x in ast.parse(p.read_text(encoding="utf-8")).body if isinstance(x,ast.FunctionDef) and x.name in names]
     from typing import Any, Dict, List, Optional, Tuple
     ns={k:v for k,v in locals().items() if k in {'Any','Dict','List','Optional','Tuple'}}
     ns['image_to_data_url']=lambda p:f'local-file:{p}' if (REPO/p).is_file() else ''
@@ -290,26 +288,3 @@ def flip(out,q,g):
         rows.append(record)
     write_csv(out/'flip_input_manifest.csv',rows)
     return rows
-
-
-def attach_cf_followup(out,rows,config):
-    """Link the edit replays and aligned Oracle checks without changing the original GT."""
-    if not config.get('cf_followup_summary'):
-        return
-    def table(path):
-        with path.open(encoding='utf-8-sig',newline='') as f:
-            return list(csv.DictReader(f))
-    replay_path=Path(config['cf_replay_summary']).with_name('replay_manifest.csv')
-    oracle_path=Path(config['cf_followup_summary']).with_name('l1_oracle_input_audit.csv')
-    replay={(r['question_id'],r['condition']):r for r in table(replay_path)}
-    oracle={(r['question_id'],r['variant']):r for r in table(oracle_path)}
-    for row in rows:
-        key=row['triplet_id']
-        for condition in ('flip','placebo'):
-            r=replay.get((key,condition),{})
-            row[f'{condition}_replayed_chm']=r.get('raster','')
-            row[f'{condition}_edit_mask']=r.get('mask','')
-            row[f'{condition}_replay_status']=r.get('status','unavailable')
-        n=sum((key,condition.lower()) in oracle for condition in CF)
-        row['oracle_sync']='all_three_version_inputs_verified' if n==3 else 'excluded_from_aligned_oracle' if not n else 'partial_version_coverage'
-    write_csv(out/'flip_input_manifest.csv',rows)

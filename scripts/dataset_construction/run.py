@@ -10,7 +10,8 @@ import random
 import sys
 
 
-from l5 import (BUILD, KEYS, ROOT, Case, balance, chip_edit, display_bounds, measure, old_case, open_tile, osp_centers, osp_edit)
+from l5 import (BUILD, KEYS, ROOT, Case, balance, display_bounds, measure,
+                natural_chip_edit, natural_osp_edit, old_case, open_tile, osp_centers)
 from pack import allowed_request, assets, qa_builder, question, record, spec_for, task_files
 from sources import csv_out, jsonl, options, read_jsonl, sha, write_json
 
@@ -101,7 +102,7 @@ def cf_dataset(root,cfg,region,rows,pilot=False,avoid=()):
         if case.original_gt and base['gt']!=case.original_gt:
             logs[task,tag,'original_gt_not_reproduced']+=1
             return False
-        ed=osp_edit(case,base,mode,cfg) if task=='L5-3' else chip_edit(case,base,cfg)
+        ed=natural_osp_edit(case,base,mode,cfg) if task=='L5-3' else natural_chip_edit(case,base,cfg)
         if not ed:
             logs[task,tag,'edit_or_matched_placebo_not_found']+=1
             return False
@@ -157,7 +158,8 @@ def cf_dataset(root,cfg,region,rows,pilot=False,avoid=()):
 
 
 def snapshot(out,cfg,config_path):
-    items=['configs/l5_config.jsonl','configs/wildbench_qa_templates.json','scripts/l5_semantic_audit/original.py',
+    items=['configs/l5_config.jsonl','configs/counterfactual_natural_v5.yaml',
+           'configs/wildbench_qa_templates.json','scripts/l5_semantic_audit/original.py',
            'eval/chm_tool.py','scripts/build_wildbench_qa.py']+[f'scripts/gt_l{i}_build.py' for i in range(1,6)]
     items.extend(str(x.relative_to(ROOT)) for x in sorted(Path(__file__).parent.glob('*.py')))
     write_json(out/'config_snapshot'/'frozen.json',cfg)
@@ -169,16 +171,12 @@ def snapshot(out,cfg,config_path):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--config',type=Path,default=ROOT/'configs/dataset_build.yaml')
-    p.add_argument('--stage',choices=['old','new','external','report'],required=True)
+    p.add_argument('--stage',choices=['old','new','external'],required=True)
     p.add_argument('--pilot',action='store_true')
     p.add_argument('--region',choices=['epa54','epa12'],default='epa54')
     args=p.parse_args();cfg=options(args.config)
     out=ROOT/cfg['out_root']/(('pilot_' if args.pilot else '')+cfg['version'])
     out.mkdir(parents=True,exist_ok=True)
-    if args.stage=='report':
-        from report import summarize
-        summarize(out,cfg,args.region,args.pilot)
-        return
     if not (out/'config_snapshot'/'frozen.json').exists():
         snapshot(out,cfg,args.config)
     elif json.loads((out/'config_snapshot'/'frozen.json').read_text())!=cfg:
@@ -197,6 +195,10 @@ def main():
             jsonl(dest,rows)
         if args.stage=='external':
             from external import external_dataset
+            if cfg.get('external_require_full_chm'):
+                rows=[row for row in rows if row['chm_valid']==1.0]
+            if not rows:
+                raise ValueError(f'No complete-height source pairs for {args.region}')
             external_dataset(out/'external',cfg,args.region,rows,args.pilot)
         else:
             manifest=out/'external'/'external_manifest.jsonl'

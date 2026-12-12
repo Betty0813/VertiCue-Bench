@@ -15,7 +15,6 @@ import json
 import os
 from pathlib import Path
 import sys
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from openai import OpenAI
@@ -206,15 +205,18 @@ def tool_backend(args):
 
         if args.model != "gemini-3-flash-preview":
             raise ValueError("The Gemini Tool adapter expects gemini-3-flash-preview.")
-        gemini_tool_backend.MODEL = args.model
-        gemini_tool_backend.WORK = args.output.resolve() / args.model / "tool_audit"
+        audit_root = args.output.resolve() / args.model / "tool_audit" / "response_audit"
 
         def run_gemini(item, client, model, system_prompt, **kwargs):
-            del kwargs
-            prediction, _ = gemini_tool_backend.run_item(
-                item, protocol, SimpleNamespace(system_prompt_with_tools=system_prompt),
-                client.with_options(max_retries=0), pilot=False)
-            return prediction
+            return gemini_tool_backend.run_item(
+                item, protocol, client.with_options(max_retries=0),
+                model=model, system_prompt=system_prompt,
+                audit_path=audit_root / item["task"] / (item["question_id"] + ".json"),
+                temperature=kwargs["temperature"], image_first=kwargs["image_first"],
+                max_tokens=kwargs.get("max_tokens"),
+                native_base_url=os.getenv("GEMINI_NATIVE_BASE_URL"),
+                native_api_key=os.getenv("GEMINI_NATIVE_API_KEY"),
+            )
         return run_gemini
     return protocol.run_inference
 

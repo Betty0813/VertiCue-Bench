@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from audits import CF, attach_cf_followup, layout, layout_map, flip, make_datasets
+from audits import CF, layout, layout_map, flip, make_datasets
 from core import (Bootstrap, OUTROOT, REPO, canon_gt, holm, interval, jsonl, mcnemar,
                   normalize, scope_tasks, sha, unique, unit_score, wilson, write_csv, write_json)
 
@@ -46,7 +46,7 @@ def predictions(path):
             if file.suffix=='.jsonl':
                 yield from ((str(file),i,r) for i,r in jsonl(file))
             else:
-                yield str(file),None,json.loads(file.read_text())
+                yield str(file),None,json.loads(file.read_text(encoding="utf-8-sig"))
     return unique(rows(),lambda x:x[2]['question_id'])
 
 
@@ -79,7 +79,7 @@ def seal(config, config_path, dataset_files):
         if any(row['status']!='pending_new_tool' for row in config['tool']):
             raise ValueError('Establish fixed-source lock before importing new Tool')
         write_json(lock,fixed)
-    if json.loads(lock.read_text())!=fixed:
+    if json.loads(lock.read_text(encoding="utf-8-sig"))!=fixed:
         raise ValueError(f'Fixed data or prediction source changed. Check {lock} before creating another analysis.')
     return fixed
 
@@ -99,7 +99,7 @@ def current_tool(config,questions,manifest):
             raise ValueError(f'New Tool must have its own source: {p}')
         if t['protocol']!='tool_once_task_geometry' or fingerprint(p)!=t['sha256']:
             raise ValueError(f'Unconfirmed Tool protocol or source changed: {p}')
-        ids=[x.strip() for x in Path(t['expected_ids']).read_text().splitlines() if x.strip()]
+        ids=[x.strip() for x in Path(t['expected_ids']).read_text(encoding="utf-8-sig").splitlines() if x.strip()]
         if len(ids)!=len(set(ids)) or set(ids)!=set(questions):
             raise ValueError(f'Invalid Tool question manifest: {p}')
         pr=predictions(p)
@@ -488,7 +488,7 @@ def main():
         return
     if out.exists():
         raise FileExistsError(out)
-    config=json.loads(args.config.read_text())
+    config=json.loads(args.config.read_text(encoding="utf-8-sig"))
     q,g,files=make_datasets()
     if config.get('tool_question_source')=='full_oracle':
         q['Tool']=q['Oracle']
@@ -505,7 +505,6 @@ def main():
     mp=layout_map(q['Raw'],q['Separate'])
     layout_rows=layout(out,q,g,mp)
     flip_rows=flip(out,q,g)
-    attach_cf_followup(out,flip_rows,config)
     if args.stage=='audit':
         return
     boot={k:Bootstrap(d,config['bootstrap_draws'],config['seed']+i) for i,(k,d) in enumerate((('main',q['Raw']),('layout',q['Separate']),('flip',q['Baseline'])))}

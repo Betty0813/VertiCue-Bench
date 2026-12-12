@@ -1,26 +1,7 @@
 {
   "version": "isprs_cf_natural_v5_20261125",
-  "parent_version": "isprs_templates_v4_20261125",
-  "external_version": "isprs_templates_v4_20261125",
-  "seed": 20261125,
-  "sampling_round_seed_stride": 1009,
-  "max_sampling_rounds": 3,
-  "support_default_buffer_px": 3,
-  "approved_prototype_roots": [
-    "experiments/natural_support_v2_20261125",
-    "experiments/natural_support_v2_20261125/osp_natural_v2"
-  ],
-  "review_triplets": [
-    "l5_1_cf_old_region_clean_00001",
-    "l5_1_cf_epa54_clean_00012",
-    "l5_2_cf_old_00004",
-    "l5_2_cf_epa54_clean_00003",
-    "l5_3_cf_old_00013",
-    "l5_3_cf_epa54_clean_00002"
-  ],
-  "max_attempts_per_target": 4000,
-  "replacement_sources_per_class": 180,
-  "source_cap": 4,
-  "require_unique_osp_source": true,
-  "reuse_model_predictions": false
+  "density_sigma_px": 2.0,
+  "density_threshold": 0.35,
+  "min_component_pixels": 64,
+  "support_default_buffer_px": 3
 }

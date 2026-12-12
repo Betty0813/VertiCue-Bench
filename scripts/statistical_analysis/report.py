@@ -1,43 +1,13 @@
-"""Generate the reviewer materials from the checked CSVs of one analysis version."""
+"""Render tables and reports for one statistical analysis run."""
 from __future__ import annotations
 
 import csv
-import importlib.util
 import json
 from collections import Counter
-from pathlib import Path
 
-from core import REPO, canon_gt, jsonl, sha, write_csv, write_json
+from core import write_csv, write_json
 
 TITLE='Benchmark statistical analysis'
-BASE=TITLE
-
-
-def word_export(out):
-    path=REPO/'scripts/l5_error_analysis/export_document.py'
-    if not path.is_file():
-        return
-    spec=importlib.util.spec_from_file_location('ae3_document_renderer',path)
-    renderer=importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(renderer)
-    renderer.BASE=TITLE
-    renderer.TABLE_WIDTHS.update({'Task':(41,25,34),'L5 model':(31,9,12,28,20),
-                                  'Tool-once model':(30,23,15,19,13),'Same model.':(32,34,34)})
-    # Every table starting with model uses the same writer; select widths from its actual column count.
-    original=renderer.to_html
-    def html(md,root):
-        import re
-        widths={'3':(46,27,27),'4':(34,22,22,22),'5':(32,23,9,14,22)}
-        for k,v in widths.items():
-            renderer.TABLE_WIDTHS['model'+k]=v
-        md=re.sub(r'^\| \u6a21\u578b (\|[^\n]+)$',lambda m:'| model'+str(m[1].count('|'))+' '+m[1],md,flags=re.M)
-        result=original(md,root)
-        result=re.sub(r'<h2 style="page-break-before:always">([789] )',r'<h2>\1',result)
-        result=result.replace('font-size:24pt','font-size:20pt').replace('padding:5px','padding:3px')
-        result=result.replace('cellpadding="4"','cellpadding="2"')
-        return re.sub(r'>\u6a21\u578b[345]<',r'>model<',result)
-    renderer.to_html=html
-    renderer.export(out)
 
 
 def load(path):
@@ -122,7 +92,7 @@ def check_layout(out,lays,da,items,reindexed=False):
     return c
 
 
-def check_flip(out,flip,da,replay=None,followup=None):
+def check_flip(out,flip,da):
     keys=('shared_roi','same_question','shared_rgb_source','shared_options_threshold','paths_distinct','numeric_paths_same_as_baseline',
           'saved_values_match_all_gt','flip_changes_gt','placebo_retains_gt','baseline_raster_heights_match')
     c=Counter({k:sum(r.get(k)=='True' for r in flip) for k in keys})
@@ -134,22 +104,6 @@ def check_flip(out,flip,da,replay=None,followup=None):
         c[cond+'_png_changed']=sum(int(r.get(cond+'_changed_pixels') or 0)>0 for r in flip)
         c[cond+'_right_change']=sum(int(r.get(cond+'_right_of_chm_changed_px') or 0)>0 for r in flip)
     checks.extend(dict(check=k,n=v,denominator=len(flip),status='verified',evidence='flip_input_manifest.csv') for k,v in c.items())
-    released = json.loads((REPO/'data/counterfactual/FROZEN_COUNTERFACTUAL.json').read_text())
-    checks.extend(
-        dict(check=f"{level} counterfactual inputs", n=released[f"{level.lower()}_triplets"],
-             status="released_input", evidence="data/counterfactual/oracle_evaluation_plan.json")
-        for level in ("L1", "L5")
-    )
-    if replay:
-        checks.extend([
-            dict(check='Replayed numerical CHM and masks',n=replay['verified'],denominator=replay['attempted'],status='verified_against_archived_gt_and_png',evidence=replay['manifest']),
-            dict(check='Shared baseline/flip/placebo preview paths',n=len(flip),denominator=len(flip),status='verified',evidence='flip_input_manifest.csv; variant-specific QA paths'),
-            dict(check='L1 Oracle inputs',n=132,denominator=len(flip),status='released_input',
-                 evidence=str(REPO/'data/counterfactual/oracle_evaluation_plan.json')),
-        ])
-    if followup:
-        checks.append(dict(check='L5 frozen triplet numeric/GT/Oracle audit',n=followup['l5_versions'],denominator=followup['l5_versions'],
-                           status='verified',evidence=str(followup['root']/'l5_variant_audit.csv')))
     checks.extend(dict(check='Version-specific score / historical image path',model=r['model'],condition=r['condition'],n=r['analysis_n'],
                        denominator=r['expected'],status=r['audit_status'],evidence='per_question_results.csv; data_audit.csv',
                        saved_paths_matching=r['matching_saved_path']) for r in da if r['condition'] in ('Baseline','Flip','Placebo'))
@@ -181,7 +135,7 @@ def tool_material(out,manuscript,task,agg,pa,da):
     tools=[r for r in agg if r['condition']=='Tool' and r['aggregation']=='item_micro']
     if not tools:
         return "Supply the Tool-once prediction files to include the corresponding scores."
-    cfg=json.loads((out/'config_snapshot.json').read_text())
+    cfg=json.loads((out/'config_snapshot.json').read_text(encoding="utf-8"))
     archive={r['model']:r for r in da if r['condition']=='Tool'}
     paired=[r for r in pa if 'Tool' in (r['a'],r['b'])]
     form=[r for r in paired if r['scope']=='Overall' and r['pair_status']=='fixed_paired']
@@ -195,8 +149,8 @@ def tool_material(out,manuscript,task,agg,pa,da):
     write_csv(out/'tool_comparability.csv',cfg.get('tool_noncomparability',[]))
     write_csv(out/'tool_coverage_exceptions.csv',cfg.get('tool_coverage_evidence',[]))
     plot(out,paired,'tool_paired_differences.png')
-    order=[r['model'] for r in cfg['tool']]
     overall={r['model']:r for r in scoring if r['scope']=='Overall'}
+    order=list(dict.fromkeys([r['model'] for r in cfg['tool']]+list(overall)))
     t=table(['Tool-once model','Correct / scored','Accuracy (%)','95% CI (%)','CAA ×100'],[
         (m,f"{r['n_correct']}/{r['n']}",ratio(r['accuracy']),
          ci(r,'accuracy_cluster_low','accuracy_cluster_high'),ratio(r['normalized']))
@@ -218,22 +172,14 @@ def tool_material(out,manuscript,task,agg,pa,da):
 
 
 def report(out):
-    meta=json.loads((out/'analysis_metadata.json').read_text())
+    meta=json.loads((out/'analysis_metadata.json').read_text(encoding="utf-8"))
     da,lay,fl,oracle,task,agg,paired,pending=[load(out/f'{n}.csv') for n in
         ('data_audit','layout_input_manifest','flip_input_manifest','oracle_alignment','task_metrics','aggregate_metrics','paired_comparisons','pending_tool_items')]
-    cfg=json.loads((out/'config_snapshot.json').read_text())
+    cfg=json.loads((out/'config_snapshot.json').read_text(encoding="utf-8"))
     reindexed=cfg.get('layout_reindexed',False)
-    replay=None
-    if (p:=cfg.get('cf_replay_summary')) and Path(p).is_file():
-        replay=json.loads(Path(p).read_text())
-        replay['manifest']=str(Path(p).with_name('replay_manifest.csv'))
-    followup=None
-    if (p:=cfg.get('cf_followup_summary')) and Path(p).is_file():
-        followup=json.loads(Path(p).read_text())
-        followup['root']=Path(p).parent
     items=[]
     L=check_layout(out,lay,da,items,reindexed)
-    F=check_flip(out,fl,da,replay,followup)
+    F=check_flip(out,fl,da)
     write_csv(out/'layout_mapping_discrepancies.csv',items)
     diffs=sum(r['raw_gt']!=r['oracle_gt'] for r in oracle)
     stems=sum(r['qa_stem_same']=='False' for r in oracle)
@@ -337,27 +283,5 @@ comparison families in the run configuration.
 """
     (out/(TITLE+'.md')).write_text(report_text,encoding='utf-8')
     (out/'README.md').write_text(brief(out),encoding='utf-8')
-    coverage(out,bool(pending),reindexed,replay,followup)
     write_json(out/'report_numbers.json',dict(layout=dict(L),flip=dict(F),raw_oracle_gt_diff=diffs,raw_oracle_stem_diff=stems,
                                               archive_runs=len(da),pending_models=len(pending),example=ref))
-    word_export(out)
-
-
-def coverage(out,pending,reindexed=False,replay=None,followup=None):
-    groups=[
-        ('A','Presentation robustness','','layout_input_manifest.csv',[
-            ('Matched questions and inputs','computed',''),
-            ('Paired presentation comparison','computed',''),
-        ]),
-        ('B','Counterfactual evaluation','','flip_input_manifest.csv',[
-            ('Baseline, Flip, and Placebo inputs','computed',''),
-            ('Version-specific scoring','computed',''),
-        ]),
-        ('C','Statistical Analysis','','paired_comparisons.csv',[
-            ('Accuracy, CAA, and confidence intervals','computed',''),
-            ('Same-question tests and Holm adjustment','computed',''),
-            ('Tool-once result availability','pending' if pending else 'computed',''),
-        ]),
-    ]
-    write_csv(out/'coverage_checklist.csv',[dict(requirement_id=f'{g}{i}',requirement=k,evidence_file=e,document_location=loc,response_section=resp,status=s,pending_reason=reason)
-        for g,loc,resp,e,rows in groups for i,(k,s,reason) in enumerate(rows,1)])

@@ -4,9 +4,11 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, replace
 from itertools import combinations, permutations
+import json
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 from scipy.signal import fftconvolve
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -17,6 +19,7 @@ KEYS={'L5-1':'ABCD','L5-2':'AB','L5-3':'ABC'}
 RANGE=CFG['L5_1']['T_range']
 OSP=CFG['L5_4']
 TARGET_DISPLAY={'forest':'forest','shrubland':'shrubland','water':'water'}
+NATURAL=json.loads((ROOT/'configs/counterfactual_natural_v5.yaml').read_text(encoding='utf-8'))
 
 
 @dataclass
@@ -240,7 +243,7 @@ def matched(a,b,cfg):
     return rel('pixels')<=cfg['max_area_relative_diff'] and rel('total_abs_m')<=cfg['max_total_relative_diff']
 
 
-def chip_edit(case,base,options):
+def chip_edit(case,base,options,*,edit_domains=None):
     cfg=options['edit'];digits=options['oracle_decimals'];bounds=display_bounds(case)
     gt=base['gt'];means=base['measurements']
     for other in KEYS[case.task]:
@@ -262,7 +265,8 @@ def chip_edit(case,base,options):
         measured={}
         for k in (gt,other):
             a=case.tiles[k]
-            w=support(a,base_support(a,cfg),cfg)
+            domain=base_support(a,cfg) if edit_domains is None else edit_domains[k]
+            w=support(a,domain,cfg)
             _,mask,_=RULES.mean_and_mask(a,case.classes[k],case.task)
             measured[k]=(mask,w)
 
@@ -303,7 +307,7 @@ def chip_edit(case,base,options):
     return None
 
 
-def osp_edit(case,base,mode,options):
+def osp_edit(case,base,mode,options,*,support_weights=support):
     cfg=options['edit'];digits=options['oracle_decimals'];bounds=display_bounds(case)
     a=case.tiles['only'];gt=base['gt'];other=next(k for k in base['dry'] if k!=gt)
     inn={k:BUILD.circle_mask(256,256,v,OSP['r_in']) for k,v in case.centers.items()}
@@ -316,7 +320,7 @@ def osp_edit(case,base,mode,options):
             other:rings[other]&~rings[gt]&~inn[gt]&~inn[base['trap']]}
         flip_direction={gt:-1,other:1}
     for keys in [(gt,), (other,), (gt,other)]:
-        w={k:support(a,ds[k],cfg) for k in keys}
+        w={k:support_weights(a,ds[k],cfg) for k in keys}
         divisor=np.sum(list(w.values()),axis=0)
         signed=sum(w[k]*flip_direction[k] for k in keys)
         # Domains are disjoint; split signs before applying per-pixel physical headroom.
@@ -349,6 +353,45 @@ def osp_edit(case,base,mode,options):
                 if p and p[1]['gt']==gt and matched(f[2],p[2],cfg):
                     return f,p
     return None
+
+
+def vegetation_domain(tile, land_cover, task):
+    """Select coherent vegetation patches on the fixed measurement grid."""
+    _, mask, _ = RULES.mean_and_mask(tile, land_cover, task)
+    density = ndimage.gaussian_filter(
+        mask.astype(np.float32), sigma=NATURAL['density_sigma_px'], mode='nearest'
+    )
+    proposed = density >= NATURAL['density_threshold']
+    components, count = ndimage.label(proposed, np.ones((3, 3), dtype=np.int8))
+    sizes = np.bincount(components.ravel(), minlength=count + 1)
+    accepted = sizes >= NATURAL['min_component_pixels']
+    accepted[0] = False
+    region = accepted[components]
+    radius = NATURAL['support_default_buffer_px']
+    if radius:
+        axis = np.arange(-radius, radius + 1)
+        disk = axis[:, None]**2 + axis[None, :]**2 <= radius**2
+        region = ndimage.binary_dilation(region, structure=disk)
+    return region & (tile['valid'] == 1) & np.isfinite(tile['chm'])
+
+
+def natural_chip_edit(case, base, options):
+    domains = {
+        key: vegetation_domain(tile, case.classes[key], case.task)
+        for key, tile in case.tiles.items()
+    }
+    return chip_edit(case, base, options, edit_domains=domains)
+
+
+def natural_osp_edit(case, base, mode, options):
+    vegetation = vegetation_domain(case.tiles['only'], 'forest', 'L5-1')
+
+    def weights(tile, domain, config):
+        distance = ndimage.distance_transform_edt(~domain)
+        fade = np.minimum(distance / config['feather_px'], 1)
+        return support(tile, vegetation, config) * (0.5 * (1 + np.cos(np.pi * fade)))
+
+    return osp_edit(case, base, mode, options, support_weights=weights)
 
 
 def osp_centers(tile,rng,competitive,options):

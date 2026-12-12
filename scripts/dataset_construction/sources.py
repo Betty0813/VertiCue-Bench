@@ -182,18 +182,25 @@ def inspect_pair(r,root):
     return dict(r,chm_path=str(paths[0]),naip_path=str(paths[1]),source_id=Path(r['chm']).stem,land_cover_name=CLASSES[int(r['land_cover'])],**meta)
 
 
-def prepare(cfg,region,pilot=False,fetch=False):
+def prepare(cfg,region,pilot=False,fetch=False,source_root=None):
     cache=ROOT/cfg['out_root']/'source_cache'/region
     cache.mkdir(parents=True,exist_ok=True)
-    path=cache/'download_plan.json'
-    plan=json.loads(path.read_text()) if path.exists() else link_plan(cfg,region,cache)
-    write_json(path,plan)
-    if fetch:
-        download(cfg,plan,cache)
     cp=cache/'official_index_window.csv'
     frame=pd.read_csv(cp) if cp.exists() else index_region(cfg,region,cache)
-    picks,available=choose_rows(cfg,frame,{x['group'] for x in plan},pilot)
-    root,missing=extract(plan,picks,cache)
+    groups=set(cfg['regions'][region]['archive_groups'])
+    picks,available=choose_rows(cfg,frame,groups,pilot)
+    if source_root is not None:
+        root=Path(source_root).resolve()
+        if not (root/'chm').is_dir() or not (root/'naip').is_dir():
+            raise FileNotFoundError(f'Expected chm/ and naip/ under {root}')
+        plan,missing=[],[]
+    else:
+        path=cache/'download_plan.json'
+        plan=json.loads(path.read_text(encoding='utf-8')) if path.exists() else link_plan(cfg,region,cache)
+        write_json(path,plan)
+        if fetch:
+            download(cfg,plan,cache)
+        root,missing=extract(plan,picks,cache)
     accepted=[];rejected=[]
     r=cfg['regions'][region];old_bounds=(-120.5301,34.4318,-119.9914,34.6777)
     for row in picks:
@@ -219,9 +226,12 @@ if __name__=='__main__':
     p.add_argument('--config',default=str(ROOT/'configs/dataset_build.yaml'))
     p.add_argument('--region',default='epa54')
     p.add_argument('--download',action='store_true')
+    p.add_argument('--source-root',type=Path,help='Use an extracted source directory containing chm/ and naip/')
     p.add_argument('--index-only',action='store_true')
     p.add_argument('--pilot',action='store_true')
     a=p.parse_args();cfg=options(a.config)
+    if a.source_root and a.download:
+        p.error('Choose extracted sources or a download.')
     if a.index_only:
         dest=ROOT/cfg['out_root']/'source_cache'/a.region;dest.mkdir(parents=True,exist_ok=True)
         plan=dest/'download_plan.json'
@@ -229,4 +239,4 @@ if __name__=='__main__':
             write_json(plan,link_plan(cfg,a.region,dest))
         print(len(index_region(cfg,a.region,dest)),flush=True)
     else:
-        prepare(cfg,a.region,a.pilot,a.download)
+        prepare(cfg,a.region,a.pilot,a.download,a.source_root)

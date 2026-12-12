@@ -1,0 +1,54 @@
+{
+  "seed": 20261117,
+  "bootstrap_draws": 10000,
+  "runs": [
+    {
+      "model": "Qwen3.5-9B",
+      "condition": "Raw",
+      "path": "outputs/raw/Qwen/Qwen3.5-9B",
+      "run_id": "qwen35_9b_raw",
+      "status": "fixed_existing",
+      "version": "released-inputs"
+    },
+    {
+      "model": "Qwen3.5-9B",
+      "condition": "Tool",
+      "path": "outputs/tool/Qwen/Qwen3.5-9B",
+      "run_id": "qwen35_9b_tool",
+      "status": "fixed_existing",
+      "version": "released-inputs"
+    },
+    {
+      "model": "Qwen3.5-9B",
+      "condition": "Oracle",
+      "path": "outputs/oracle/Qwen/Qwen3.5-9B",
+      "run_id": "qwen35_9b_oracle",
+      "status": "fixed_existing",
+      "version": "released-inputs"
+    }
+  ],
+  "tool": [],
+  "families": [
+    {
+      "name": "tool_vs_raw",
+      "a": "Raw",
+      "b": "Tool",
+      "models": ["Qwen3.5-9B"],
+      "groups": ["main", "leaf"]
+    },
+    {
+      "name": "oracle_vs_tool",
+      "a": "Tool",
+      "b": "Oracle",
+      "models": ["Qwen3.5-9B"],
+      "groups": ["main", "leaf"]
+    },
+    {
+      "name": "oracle_vs_raw",
+      "a": "Raw",
+      "b": "Oracle",
+      "models": ["Qwen3.5-9B"],
+      "groups": ["main", "leaf"]
+    }
+  ]
+}

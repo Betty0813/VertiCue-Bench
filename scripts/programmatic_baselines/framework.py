@@ -1,4 +1,4 @@
-"""WildBench adapters for SpatialClaw's official executor graph (486b1b9925ae)."""
+"""VertiCue-Bench adapters for SpatialClaw's executor graph (486b1b9925ae)."""
 import asyncio
 import base64
 import functools
@@ -264,7 +264,7 @@ def _config(settings):
         raise ValueError("The common model and generation settings differ from the frozen protocol")
     url = urlsplit(settings["base_url"])
     if url.scheme != "http" or url.hostname != "127.0.0.1" or url.path.rstrip("/") != "/v1":
-        raise ValueError("Expected the local WildBench vLLM endpoint")
+        raise ValueError("Expected the local VertiCue-Bench vLLM endpoint")
     # The upstream robotics/video sections advertise disabled tools; keep its
     # response contract and answer format, and replace only experiment content.
     sections = {"response_format", "return_answer", "workflow"}

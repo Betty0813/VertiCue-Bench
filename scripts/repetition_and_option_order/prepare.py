@@ -1,4 +1,4 @@
-"""Freeze the original inputs and create balanced option permutations for AE-3."""
+"""Freeze the original inputs and create balanced option permutations for the Raw condition."""
 from __future__ import annotations
 
 import argparse
@@ -32,7 +32,9 @@ DEPENDENT = re.compile(
     r"\b(?:first|second|third|fourth|last|previous|next)\s+(?:listed\s+)?(?:option|choice|answer)\b"
     r"|\b(?:option|choice)\s+[ABCD]\b|\b(?:all|none|both) of the above\b", re.I
 )
-SYSTEM = re.compile(r'system_prompt = """(.*?)"""', re.S)
+sys.path.insert(0, str(EVAL))
+from prompts import RAW_PROMPT
+sys.path.pop(0)
 
 
 def rows(file):
@@ -150,7 +152,6 @@ def prepare(out):
         for index, distance in enumerate(shifts[qid], 1):
             if distance is None:
                 continue
-            n = len(keys)
             name = f"shuffle_{index}"
             assignment = keys[distance:] + keys[:distance]
             assigned = dict(zip(keys, assignment))
@@ -227,18 +228,18 @@ def prepare(out):
            "runs": RUNS, "run_counts": counts, "new_run_counts": {k: counts[k] for k in NEW_RUNS},
            "reference": reference_record, "shuffle_seed": SEED, "choice_counts": dict(totals),
            "excluded_counts": dict(Counter(r["task"] for r in excluded)),
-           "protocol": {"system_prompt": SYSTEM.search((EVAL/"utils.py").read_text())[1],
+           "protocol": {"system_prompt": RAW_PROMPT,
                         "temperature": 0.0, "presence_penalty": 1.5, "max_tokens": None,
                         "explicit_inference_seed": None, "image_order": "text then previews",
                         "api": "localhost Chat Completions", "tool": False, "oracle": False,
                         "max_model_len": 262144, "tensor_parallel_size": 2, "reasoning_parser": "qwen3",
                         "gpu_memory_utilization": 0.31, "workers": 12},
-           "runtime_source_hashes": {f:sha(EVAL/f) for f in ("utils.py", "utils.py", "evaluate.py")},
+           "runtime_source_hashes": {f:sha(EVAL/f) for f in ("prompts.py", "utils.py", "evaluate.py")},
            "checkpoint_sidecars": {p.name:sha(p) for p in sorted(WEIGHTS.glob("*.json"))},
            "weight_shards": {p.name:{"bytes":p.stat().st_size, "mtime_ns":p.stat().st_mtime_ns}
                              for p in sorted(WEIGHTS.glob("*.safetensors"))},
            "input_hashes": {str(p.relative_to(out)):sha(p) for p in sorted(inputs.rglob("QA_*.jsonl"))},
-           "scoring": "AE-3 offline final-answer rules with option IDs; same rules on all five runs"}
+           "scoring": "offline final-answer rules with option IDs; same rules on all five runs"}
     assert cfg["weight_shards"], WEIGHTS
     write_json(out / "frozen_config.json", cfg)
     print("Frozen",out,counts,"choice counts",dict(totals), "exclusions",cfg["excluded_counts"])

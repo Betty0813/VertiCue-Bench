@@ -1,4 +1,4 @@
-"""Score all outputs against frozen truth and report AE-3 repeat and shuffle results."""
+"""Score all outputs against frozen truth and report repeat and shuffle results."""
 from __future__ import annotations
 
 import argparse
@@ -72,7 +72,7 @@ def score_runs(out, cfg, meta, choices):
                 archived = historic[qid]
                 if archived["task"] != q["task"] or canon_gt(archived["gt"]) != canon_gt(q["gt"]):
                     raise ValueError(f"Historical reference GT/task mismatch: {qid}")
-                record = {"raw": archived.get("prediction"), "gt": q["gt"],
+                record = {"raw": archived.get("prediction", archived.get("raw")), "gt": q["gt"],
                           "question_id": qid, "task": q["task"]}
             elif file.is_file():
                 try:
@@ -184,8 +184,8 @@ def report(out):
         "- [Frozen inputs and settings](frozen_config.json)",
         "- [Option mapping](option_mapping.jsonl)",
     ])
-    (out/"AE3_Rehearsal report on the same run and options.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
-    print("AE-3 report generated",complete,flush=True)
+    (out/"robustness.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
+    print("Robustness report generated",complete,flush=True)
 
 
 if __name__=="__main__":

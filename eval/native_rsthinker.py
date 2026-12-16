@@ -1,22 +1,4 @@
-"""
-WildBench Evaluation: Local loading RSThinker（Glm4vForConditionalGeneration），Data from eval_data/VertiCueBench/raw。
-
-System prompt and GeoChat/geochat/conversation.py Medium conv_llava_v1.system Consistency，
-If you need to change the instructions, please refer to the document and synchronize it in this script note。
-
-User Message content Order: First text (topics)），Post-image (with utils.build_user_prompt Unanimously.；
-RSThinker Official examples RSThinker_infer_chat_stream.py For first text of the diagram, replace here with text after the evaluation）。
-
-Assessment logic versus native_rsthinker.py Same：utils.evaluate_answer（Rule Match + judge - I’m not going to do it.）。
-
-Generate parameters and RSThinker Item RSThinker_infer_dataset.py / RSThinker_infer_chat_stream.py Unanimously.，
-temperature Fixed As 0（do_sample=False，with projects temperature>0 The logic of sampling is the same.）。
-
-Example:：
-    conda activate rsthinker
-    cd WildBench/eval
-    python native_rsthinker.py --input eval_data/VertiCueBench/raw --model_path ../RS_model/RSThinker --image_field previews --output eval_results_rsthinker --workers 1 --skip_existing
-"""
+"""Evaluate RSThinker through its native local interface."""
 
 from __future__ import annotations
 
@@ -37,9 +19,7 @@ from utils import (
     save_result,
 )
 
-# ──────────────────────────────────────────────
-# System prompt：and GeoChat/geochat/conversation.py → conv_llava_v1.system Alignment
-# ──────────────────────────────────────────────
+
 SYSTEM_PROMPT = """You are an expert in the field of remote sensing.
 
 Please output your answer inside <answer> and </answer> tags. For example: 
@@ -58,7 +38,7 @@ try:
 except ImportError:
     judge_client = None
 
-# Multiline sharing same GPU Time-sequence reasoning
+# Serialize inference when threads share a GPU.
 _infer_lock = threading.Lock()
 
 
@@ -69,10 +49,7 @@ def default_model_path() -> str:
 def build_rsthinker_user_content(
     item: Dict[str, Any], use_oracle: bool = False
 ) -> List[Dict[str, Any]]:
-    """
-    Construct RSThinker processor Required user content List: First text，After image(s)。
-    Image Order with item['image_paths'] and the entry order (in line with load_qa_with_images / multi_image Agreement）。
-    """
+    """Prepare multimodal input for RSThinker."""
     user_text = item.get("question", "") or ""
     if use_oracle:
         user_text = user_text + "\n" + (item.get("oracle") or "")
@@ -125,12 +102,10 @@ def run_rsthinker_inference(
     use_infer_lock: bool = True,
     use_oracle: bool = False,
 ) -> Dict[str, Any]:
-    """
-    Local reasoning for single-line samples. Returns value field with utils.run_inference Compatibility, easy to reuse save_result。
-    """
+    """Generate an answer using the native RSThinker interface."""
     user_content = build_rsthinker_user_content(item, use_oracle=use_oracle)
-    # system ♪ Must be with user Same multi-model.「Widgets」lists;in pure str，processor It’s going to be character-elemented.，
-    # And then do the character. part["type"]，Trigger TypeError: string indices must be integers。
+
+
     messages = [
         {"role": "system", "content": [{"type": "text", "text": system_prompt}]},
         {"role": "user", "content": user_content},
@@ -176,76 +151,76 @@ def run_rsthinker_inference(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="WildBench：RSThinker Local reasoning + Rules/judge Evaluation")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--model_path",
         type=str,
         default=None,
-        help="RSThinker Weight Directory (default)：<WildBench>/RS_model/RSThinker）",
+        help="Local checkpoint directory.",
     )
     parser.add_argument(
         "--model_label",
         type=str,
         default="RSThinker",
-        help="Output subdirectorate name (default) RSThinker）",
+        help="Model identifier used in result paths.",
     )
     parser.add_argument(
         "--judge_model",
         type=str,
         default="o3-mini",
-        help="judge Model name used in the drive（OpenAI Compatibility API）",
+        help="Model used for optional online judging.",
     )
     parser.add_argument(
         "--input",
         type=str,
         default="eval_data/VertiCueBench/raw",
-        help="QA jsonl or table of contents (relative) eval Directory or Absolute Path）",
+        help="Directory containing task QA files.",
     )
     parser.add_argument(
         "--image_field",
         type=str,
         default="previews",
-        help="images Keys：previews / rgb / chm；or multi_image（rgb+chm）",
+        help="Image representation to read from each record.",
     )
     parser.add_argument(
         "--num_samples",
         type=int,
         default=None,
-        help="Maximum load of total bar (small sample debug commonly used, e.g. 2）",
+        help="Limit the total number of questions.",
     )
     parser.add_argument(
         "--num_samples_per_task",
         type=int,
         default=None,
-        help="Each task Maximum number of articles retained",
+        help="Limit the number of questions per task.",
     )
     parser.add_argument(
         "--output",
         type=str,
         default="eval_results_rsthinker",
-        help="Roots of Results",
+        help="Output path.",
     )
     parser.add_argument(
         "--workers",
         type=int,
         default=1,
-        help="parallel threads; local card reasoning suggests keeping 1（>1 ♪ Still taken by chain GPU，Only for interface harmonization）",
+        help="Number of parallel workers.",
     )
     parser.add_argument(
         "--skip_existing",
         action="store_true",
-        help="Skipped results json Samples of the",
+        help="Skip previously saved predictions.",
     )
     parser.add_argument(
         "--use_oracle",
         action="store_true",
-        help="Will oracle_prompt - I’ll take it. question（and RemoteReasoner It’s... oracle Logically speaking.）",
+        help="Include the supplied Oracle evidence.",
     )
     parser.add_argument(
         "--device",
         type=str,
         default="cuda:0",
-        help="model device_map（default cuda:0，Consistent with project script）",
+        help="Device for local inference.",
     )
     parser.add_argument(
         "--max_new_tokens",
@@ -275,7 +250,7 @@ def parse_args() -> argparse.Namespace:
         "--temperature",
         type=float,
         default=0.0,
-        help="default 0（Greed decoding.）；Consistency with evaluation requirements",
+        help="Sampling temperature.",
     )
     return parser.parse_args()
 
@@ -291,7 +266,7 @@ def main() -> None:
     if not os.path.isdir(mp):
         raise FileNotFoundError(f"model_path Directory does not exist or is not: {mp}")
 
-    # Only needed image_paths，Do not need to read images into memory (with OpenAI base64 Process evaluate.py Different）
+
     QA = load_qa(
         qa_path,
         image_field=args.image_field,
@@ -313,7 +288,7 @@ def main() -> None:
         print(f"skip_existing: Skip {before - len(QA)} The article has been concluded, the rest {len(QA)} Article")
 
     total = len(QA)
-    print(f"Total {total} Sample，workers={args.workers}，model_path={mp}")
+    print(f"Evaluating {total} samples with {args.workers} workers using {mp}")
 
     print("Loading processor & model …")
     processor = AutoProcessor.from_pretrained(mp, use_fast=True)
@@ -389,5 +364,3 @@ def main() -> None:
         print(f"\n completed: total={total} correct={correct} failed={failed} acc={correct / denom:.3f}")
     else:
         print(f"\n completed: total={total} failed={failed}")
-
-

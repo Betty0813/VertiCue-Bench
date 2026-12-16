@@ -1,22 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Common Results Merge Script: Will <result_root>/<task>/*.json Merge One ALL.jsonl，And attach ASCII Statistical tables。
-
-and run_remoteclip_wildbench_parallel.py / run_remotereasoner_wildbench_parallel.py It’s... merge-only Logical Compatibility，
-But remove model exclusive fields to facilitate cross-modeling/Cross- script harmonization of statistics。
-
-Example:：
-  python merge_eval_results.py --result_root eval_result_remoteclip/RN50 \
-    --input_dir eval_data/VertiCueBench/raw \
-    --image_field previews
-
-  python merge_eval_results.py \
-    --result_root eval_results_remotereasoner \
-    --input_dir eval_data/VertiCueBench/raw \
-    --image_field rgb_only \
-    --output_jsonl eval_results_remotereasoner/remotereasoner_rgb_only_ALL.jsonl
-"""
+"""Merge per-question results and summarize the provisional scores."""
 
 from __future__ import annotations
 
@@ -153,10 +137,7 @@ def build_ascii_report(
         f"{pct(g_corr, g_total):>7.2f}%"
     )
     report_lines.append("=" * 110)
-    report_lines.append(
-        "\n(Annotations) Answer/Overall As evaluate_answer Outcome (usually) correct=True Counting it as a hit.）；"
-        "Grounding/Evidence/Reasoning/MCOT Specialized judge，This script reads n/a。"
-    )
+    report_lines.append("Overall reflects provisional scores. Unavailable component scores are marked n/a.")
     report_lines.append(f"\nResults saved to: {out_jsonl}")
     return "\n".join(report_lines)
 
@@ -224,11 +205,7 @@ def _group_for_task(task: str) -> Optional[str]:
 
 
 def build_level_grouped_summary_block(rows: list[Dict[str, Any]]) -> str:
-    """
-    and rewrite_level_grouped_summary.py Alignment：
-    - If there is judge.correct（yes/no）Press mcot judge Calculator
-    - Otherwise, press correct Boolean fields;if missing answer_matches_gt(prediction, gt)
-    """
+    """Group the provisional online scores by level."""
     use_mcot = any(isinstance(r.get("judge"), dict) and str(r.get("judge", {}).get("correct", "")).strip() for r in rows)
     grouped: Dict[str, Dict[str, int]] = defaultdict(_empty_stat)
 
@@ -482,6 +459,8 @@ def merge_results(
                     "question": meta.get("question"),
                     "gt": obj.get("gt"),
                     "prediction": obj.get("raw"),
+                    "error": obj.get("error"),
+                    "tool_calls": obj.get("tool_calls"),
                     "parsed_answer": sc.get("parsed_answer"),
                     "correct": sc.get("correct"),
                     "eval_method": sc.get("method"),
@@ -507,52 +486,48 @@ def merge_results(
     with output_jsonl.open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-        if rows and report:
-            f.write(report + "\n")
-        if rows and grouped_report:
-            f.write(grouped_report + "\n")
-        if rows and strict_grouped_report:
-            f.write(strict_grouped_report + "\n")
+    summary = "\n".join(block for block in (report, grouped_report, strict_grouped_report) if block)
+    output_jsonl.with_suffix(".summary.txt").write_text(summary + "\n", encoding="utf-8")
     return output_jsonl
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Universal merge-only：Combined evaluation is ALL.jsonl（None model Fields）")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--result_root",
         type=Path,
         required=True,
-        help="Results Directory (directly contains sub-directional directories for tasks, e.g. L1-1/L1-2/...）",
+        help="Model output directory containing task subdirectories.",
     )
     parser.add_argument(
         "--input_dir",
         type=Path,
         default=None,
-        help="original QA Contents (optional, for completion) question/image_path）",
+        help="Optional QA directory for recovering question and image fields.",
     )
     parser.add_argument(
         "--input_pattern",
         type=str,
         default="QA_*.jsonl",
-        help="input_dir Down QA File Matching Mode",
+        help="Pattern used to find the QA files.",
     )
     parser.add_argument(
         "--image_field",
         type=str,
         default="previews",
-        help="Image Fields：previews/rgb/chm/multi_image/rgb_only Wait.",
+        help="Image representation to read from each record.",
     )
     parser.add_argument(
         "--output_jsonl",
         type=Path,
         default=None,
-        help="Output ALL.jsonl paths; default to result_root Contents",
+        help="Destination for merged prediction records.",
     )
     parser.add_argument(
         "--output_name",
         type=str,
         default=None,
-        help="When not specified output_jsonl file name, default merged_{image_field}_ALL.jsonl",
+        help="File name to use when no explicit output path is supplied.",
     )
     return parser.parse_args()
 
@@ -570,7 +545,7 @@ def main() -> None:
     if args.input_dir is not None and args.input_dir.is_dir():
         qa_index = _load_qa_index(args.input_dir.resolve(), args.input_pattern, args.image_field)
     elif args.input_dir is not None:
-        print(f"[warn] input_dir Directory does not exist or is not：{args.input_dir}（Not completed question/image_path）")
+        print(f"[warn] QA directory unavailable: {args.input_dir}")
 
     merged = merge_results(
         result_root=result_root,

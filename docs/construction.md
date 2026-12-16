@@ -22,11 +22,50 @@
    per-task QA JSONL. [gt_multi_image.py](../scripts/gt_multi_image.py) renders
    the separate RGB and CHM views.
 
-The example below writes into an output directory.
+### Released references and candidate generation
+
+Run this check from the repository root after downloading the spatial references.
 
 ```bash
-python scripts/build_wildbench_qa.py \
-  --data_root "${VERTICUE_SOURCE_ROOT:-data}" --out outputs/rebuilt_main_qa
+python scripts/verify_final_gt.py --output outputs/verified_l5.csv
+```
+
+The [verifier](../scripts/verify_final_gt.py) joins the released GT to the
+[reviewed attributes](metadata/reviewed_l5_candidates.csv) by question and
+candidate ID. It applies the [L5 decision rules](level_5_ground_truth.md)
+to 818 candidates and checks the 271 resulting answers against the released
+labels. This tests decisions given the reviewed measurements. It does not
+repeat the human annotation or remeasure pixels.
+
+Use the top-level `gt` in the released records for scoring. Nested
+`evidence_gt` fields describe the initial construction. The review changed
+the class, masked height or water fraction of 102 candidates across 87
+retained questions. Reviewed water fractions leave multiple eligible sites
+for `l5_3_3`, `l5_3_7`, `l5_3_64` and `l5_3_85`. The best eligible site
+remains B for the first question and changes to A, C and C for the other
+three, respectively. The historical `stability.best` field can therefore
+differ from the final reference. The OSP sampler stores a constant
+`win_rate_best`. Use the recomputed scores and the margin between the two
+best eligible sites when at least two are available.
+
+To generate new candidates, point `src` to the source rasters described in
+[Source imagery](source_dataset.md). The following commands write to a
+separate directory. The main release reflects subsequent filtering and
+annotation review, so resampling alone cannot recreate the published split.
+
+```bash
+src="${VERTICUE_SOURCE_ROOT:-data}"
+for level in 1 2 3 4 5; do
+  python "scripts/gt_l${level}_build.py" --data "$src" --out_root "outputs/candidates/gt_l${level}"
+done
+```
+
+To render English questions from the **released** spatial references, use
+the command below. The template sampler can select different wording.
+Use the published `eval/eval_data/` files for the evaluation prompts.
+
+```bash
+python scripts/build_wildbench_qa.py --data_root data --lang en --output_mode multiple --out outputs/rebuilt_main_qa
 ```
 
 [dataset_construction/run.py](../scripts/dataset_construction/run.py) uses
@@ -113,8 +152,18 @@ thresholds together. OSP uses the NDWI and NIR thresholds stored in the
 `water` section of the frozen configuration. In every case, the score uses
 valid raster values within the designated measurement support.
 
-To regenerate the calibration on selected source imagery, specify an
-output filename for the newly computed values.
+For the released benchmark, use the active task blocks in
+[the frozen configuration](../configs/l5_config.jsonl). SGF, CMD and OSP
+read L5_1, L5_3 and L5_4, respectively. The calibration diagnostics
+include earlier settings. In particular, the released OSP task uses
+a 30-pixel interior radius, outer radii from 60 to 85 pixels and a
+minimum score margin of 0.25 when at least two candidates are eligible.
+The stored P_win value of 0.60 is not an empirical win-rate check in
+the legacy OSP builder.
+
+The command below explores recalibration on a selected set of source images.
+Its default parameters can differ from the released settings.
+Write the results to a separate file to preserve the frozen configuration.
 
 ```bash
 python scripts/calibrate_l5_params.py \

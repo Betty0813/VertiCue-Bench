@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-gt_l3_build.py
+"""Generate scene-level localization, trend and distribution tasks.
 
-According to tasks.md Medium L3 THREE MANDATE DEFINITIONS, FROM data/ Down CHM-NAIP Data generation GT And Preview。
-- General segment (matching discovery)、CHM/NAIP Read and match) gt_l1_build.py。
-- L3-1 Special structural location: five types of structure（L3-1 Special structural rules.md），The whole picture is four unicoded, the dotted unidimensional limit (only) RGB，CHM Do not draw quadrant lines）；jsonl Press L3-1 List of data for special structure records；debug The image rendering lead and sub-structure position。
-- L3-2 Overall height: no rehearsing ROI；Differentiate between left and right/Top to Bottom；jsonl Ham trend_direction And slash, etc.；debug Charting curves to determine trends。
-- L3-3 Specialized structure with maximum distribution: five types of structure（L3-3 Special structural rules.md），Preview and multi_image Medium CHM Do not draw quadrant lines；jsonl Press L3-3 List of data for special structure records；debug Icon to show the correct quadrant and the target pixels in the second quadrant。
-- _Other Organiser（L3-1/、L3-2/、L3-3/）、previews/、debug/、gt_l3_*.jsonl。Every single one. jsonl The first three fields are id/chm_path/naip_path，The last two are options/gt。
+See docs/level_3_ground_truth.md for the reference rules.
 """
 
 from __future__ import annotations
@@ -35,10 +29,10 @@ from gt_multi_image import save_multi_rgb_chm_3col
 
 CHM_NODATA = 65535
 
-# Uniform previews Output Size (Wide), High）
+
 PREVIEW_TARGET_SIZE = (1755, 761)
 
-# CHM Render Colour (through CLI Overwrite）
+
 DEFAULT_CMAP = "terrain"
 CMAP_CHOICES = ["terrain", "gray", "viridis", "turbo"]
 COLORBAR_MODE_CHOICES = {"normal", "blank", "tick_shift_plus2", "tick_scale_x1_5", "tick_scale_x2"}
@@ -51,7 +45,7 @@ ABLATION_CMAP_DIR_TO_NAME = {
 
 
 def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW_TARGET_SIZE) -> None:
-    """Will preview PNG Regularize to fixed size (under-suffering, fills the white side, or scals the whole）。"""
+    """Normalize the rendered preview dimensions without changing the source raster."""
     tw, th = target_size
     img = mpimg.imread(out_path)
     if img.ndim == 2:
@@ -91,20 +85,20 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
         out = img_r
     mpimg.imsave(out_path, out)
 
-# L3 Quadrant: The whole picture is broken down by the centre cross, top left=0, upper right=1, lower left=2, lower right=3
+# Index quadrants in row-major order from the upper left.
 QUADRANT_NAMES = ["upper left", "upper right", "lower left", "lower right"]
 QUADRANT_KEYS = "ABCD"
 
-# L3-1 V-Specific Structures (with L3-1 Special structural rules.md Unanimously.）
+
 L3_1_STRUCTURE_TYPES = [
-    "largest_high_value_patch",        # 1. Maximum high value splines P90 + 8 Neighbourhood
-    "largest_low_value_gap",           # 2. Maximum Low Space P10 + 8 Neighbourhood
-    "dominant_peak_cluster",           # 3. Main Peaks 5x5 Local Peaks + Cluster
-    "largest_high_variability_region", # 4. Maximum height and voltage connection 5x5 Local standard deviation P90
-    "largest_flat_low_relief_region",  # 5. Max. flat low-conformed domain H<P10 and S<P10(S) + 8 Neighbourhood
+    "largest_high_value_patch",  # Largest connected high patch
+    "largest_low_value_gap",  # Largest connected low gap
+    "dominant_peak_cluster",  # Dominant cluster of local maxima
+    "largest_high_variability_region",  # Largest region of high local variability
+    "largest_flat_low_relief_region",  # Largest flat low-relief region
 ]
 
-# L3-3 V-Specific Structures (with L3-3 Special structural rules.md Unanimously.）
+# L3-3 target distributions across the four quadrants.
 L3_3_STRUCTURE_TYPES = [
     "high_value_pixels",          # P90 High Value Pixels
     "low_value_pixels",           # P10 Low Pixels
@@ -113,27 +107,23 @@ L3_3_STRUCTURE_TYPES = [
     "flat_low_relief_pixels",    # H<P10 and S<P10(S)
 ]
 
-# Minimum area of access (pixels)），Filter Noise
+
 MIN_PATCH_PIXELS = 50
-# Peaks of the group distance threshold (pixels)）
+
 PEAK_CLUSTER_RADIUS = 12
-# Minimum dots in the peak band
+# Minimum number of peaks per cluster.
 MIN_PEAK_CLUSTER_SIZE = 5
-# L3-2 Slash threshold：|slope| >= This value is only up./decreasing
+# Use the sign of the fitted slope if its magnitude reaches SLOPE_MARGIN.
 SLOPE_MARGIN = 1e-5
-# L3-3 Lower limit of the difference between maximum quadrant and second-causal limit (absolute difference, e.g., 0.1 = 10%）
+
 L3_3_QUAD_DIFF_MIN = 0.10
 
 
-# ---------------------------------------------------------------------------
-# Data loading and matching discovery (with L1 Same）
-# ---------------------------------------------------------------------------
-
 def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
-    """We’ve got a deal with the name. CHM/NAIP Match。"""
+    """Locate corresponding CHM and NAIP chips."""
     root = root.resolve()
     tif_files = sorted(root.rglob("*.tif"))
-    # Use only data/chm/10-381/381 and data/naip/10-381/381 Data（10-381/382 and 10-381/383 For use only L5）
+
     filtered: List[Path] = []
     for p in tif_files:
         rel = str(p.relative_to(root)).replace("\\", "/")
@@ -178,7 +168,7 @@ def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
 
 
 def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]:
-    """Read CHM，Returns the floating point array in the rice unit（NoData Yes. NaN）And already open dataset。"""
+    """Load CHM heights in meters using the raster validity information."""
     ds = rasterio.open(chm_path)
     arr = ds.read(1).astype(np.float32)
     chm_m = np.where(arr == CHM_NODATA, np.nan, arr / 100.0)
@@ -186,7 +176,7 @@ def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]
 
 
 def read_naip_warp_to_chm(naip_path: Path, chm_ds: rasterio.DatasetReader) -> Tuple[np.ndarray, np.ndarray]:
-    """Will NAIP - Yes, sir. CHM Grid, back rgb [H,W,3]、valid [H,W]。"""
+    """Reproject the NAIP image onto the CHM grid before sampling."""
     with rasterio.open(naip_path) as nds:
         rgb = np.stack([nds.read(1), nds.read(2), nds.read(3)], axis=0).astype(np.float32)
         valid = nds.read(5).astype(np.uint8) if nds.count >= 5 else np.ones((nds.height, nds.width), dtype=np.uint8)
@@ -224,7 +214,7 @@ def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
 
 
 def _format_tick_label(v: float) -> str:
-    """Format tic values into simple string (as much as possible to keep integer displays)）。"""
+
     if not np.isfinite(v):
         return ""
     vr = round(v)
@@ -234,7 +224,7 @@ def _format_tick_label(v: float) -> str:
 
 
 def _prepare_legend_dirs(out_dir: Path, enabled: bool = False) -> Optional[Dict[str, Path]]:
-    """Create as required legend2/legend3_1/legend3_2/legend3_3 Contents。"""
+
     if not enabled:
         return None
     legend_dirs = {name: out_dir / name for name in LEGEND_DIR_NAMES}
@@ -243,12 +233,8 @@ def _prepare_legend_dirs(out_dir: Path, enabled: bool = False) -> Optional[Dict[
     return legend_dirs
 
 
-# ---------------------------------------------------------------------------
-# The whole picture is four quadrants: line/Column Division (Line Small)=Up, down, down.=Left）
-# ---------------------------------------------------------------------------
-
 def quadrant_index(row: int, col: int, H: int, W: int) -> int:
-    """pixel (row, col) Quadrant：0 upper left, 1 upper right, 2 lower left, 3 lower right。"""
+
     mid_r, mid_c = H // 2, W // 2
     top = row < mid_r
     left = col < mid_c
@@ -262,7 +248,7 @@ def quadrant_index(row: int, col: int, H: int, W: int) -> int:
 
 
 def quadrants_mask(H: int, W: int) -> np.ndarray:
-    """Back [H,W] _Other Organiser 0..3。"""
+
     mid_r, mid_c = H // 2, W // 2
     q = np.zeros((H, W), dtype=np.int32)
     q[:mid_r, :mid_c] = 0
@@ -272,19 +258,15 @@ def quadrants_mask(H: int, W: int) -> np.ndarray:
     return q
 
 
-# ---------------------------------------------------------------------------
-# L3-1 Special structural extraction (by L3-1 Special structural rules.md）
-# ---------------------------------------------------------------------------
-
 def _local_max_5x5(arr: np.ndarray) -> np.ndarray:
-    """5x5 Window local maximum point (pixels equal to maximum values in windows as 1）。"""
+    """Identify peak candidates within a 5 by 5 neighborhood."""
     m = ndimage.maximum_filter(arr, size=5, mode="constant", cval=np.nan)
     valid = np.isfinite(arr)
     return (arr >= m) & valid & np.isfinite(m)
 
 
 def _local_std_5x5(arr: np.ndarray) -> np.ndarray:
-    """5x5 Window Local Standard Difference。"""
+    """Compute local height variability in a 5 by 5 neighborhood."""
     mean = ndimage.uniform_filter(arr.astype(np.float64), size=5, mode="constant", cval=np.nan)
     sq = ndimage.uniform_filter(np.where(np.isfinite(arr), arr.astype(np.float64) ** 2, np.nan), size=5, mode="constant", cval=np.nan)
     var = sq - mean ** 2
@@ -295,11 +277,7 @@ def _local_std_5x5(arr: np.ndarray) -> np.ndarray:
 def _two_largest_components(
     binary: np.ndarray, qmask: np.ndarray
 ) -> Optional[Tuple[int, int, int, Tuple[float, float], Optional[Tuple[float, float]], np.ndarray, Optional[np.ndarray]]]:
-    """
-    2-value diagram 8 Area of perimeter connectivity, filter area < MIN_PATCH_PIXELS，Take the largest and second largest area of connectivity。
-    Back (best_quad, best_size, runner_up_size, best_centroid, runner_up_centroid, best_mask, runner_up_mask)。
-    runner_up Maybe. None/0。
-    """
+    """Find the largest two connected regions in the mask."""
     structure = np.ones((3, 3), dtype=int)
     labeled, n = ndimage.label(binary.astype(np.uint8), structure=structure)
     if n == 0:
@@ -328,10 +306,7 @@ def _two_largest_components(
 def _two_largest_peak_clusters(
     chm_m: np.ndarray, qmask: np.ndarray
 ) -> Optional[Tuple[int, int, int, Tuple[float, float], List[Tuple[int, int]], Optional[List[Tuple[int, int]]]]]:
-    """
-    5x5 Local peaks, fixed radius clusters, maximum and sub-sets。
-    Back (best_quad, best_size, runner_up_size, best_centroid, best_points, runner_up_points)。
-    """
+
     peak = _local_max_5x5(chm_m)
     ys, xs = np.where(peak)
     if len(ys) < MIN_PEAK_CLUSTER_SIZE:
@@ -381,12 +356,7 @@ def l3_1_structure_quadrant(
     structure_type: str,
     valid_mask: np.ndarray,
 ) -> Optional[Tuple[int, Dict[str, Any], Dict[str, Any]]]:
-    """
-    Press L3-1 Rules calculate the dominant quadrant of the specified structure type, returns the resolution data with debug Use Information。
-    Back (quadrant_index, solve_data, debug_info) or None。
-    solve_data Match L3-1 List of data for special structure records：structure_type, definition_params, dominant_structure_size, runner_up_size, dominant_structure_location, dominant_quadrant。
-    debug_info: dominant_mask/runner_up_mask（Plot class) or dominant_points/runner_up_points（Peak）。
-    """
+
     H, W = chm_m.shape
     qmask = quadrants_mask(H, W)
     finite = np.isfinite(chm_m) & (valid_mask == 1)
@@ -405,7 +375,7 @@ def l3_1_structure_quadrant(
             "definition_params": {"high_value_threshold_p90_m": round(p90, 4)},
             "dominant_structure_size": best_size,
             "runner_up_size": runner_up_size,
-            # By [col, row] Order recording, harmonization with other levels
+            # Store coordinates as [column, row].
             "dominant_structure_location": [round(best_centroid[1], 2), round(best_centroid[0], 2)],
             "dominant_quadrant": QUADRANT_KEYS[best_quad],
         }
@@ -497,9 +467,8 @@ def l3_1_structure_quadrant(
     return None
 
 
-# ---------------------------------------------------------------------------
-# L3-3 Pixels for unicoded target structure/Point statistics
-# ---------------------------------------------------------------------------
+# Find pixels satisfying the requested structural criterion.
+
 
 def _l3_3_solve_and_debug(
     structure_type: str,
@@ -509,7 +478,7 @@ def _l3_3_solve_and_debug(
     structure_mask: np.ndarray,
     qmask: np.ndarray,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """L3-3 Unique generation solve_data and debug_info。"""
+
     sorted_idx = np.argsort(counts)[::-1]
     max_q = int(sorted_idx[0])
     second_q = int(sorted_idx[1])
@@ -543,10 +512,7 @@ def l3_3_quadrant_counts(
     structure_type: str,
     valid_mask: np.ndarray,
 ) -> Optional[Tuple[List[int], Dict[str, Any], Dict[str, Any]]]:
-    """
-    Press L3-3 Rules count the number of target structures within the four quadrants, return (counts, solve_data, debug_info)。
-    solve_data Match L3-3 List of data for special structure records：structure_type, definition_params, quadrant_distribution, dominant_quadrant, quadrant_margin。
-    """
+
     H, W = chm_m.shape
     qmask = quadrants_mask(H, W)
     finite = np.isfinite(chm_m) & (valid_mask == 1)
@@ -620,26 +586,24 @@ def l3_3_quadrant_counts(
     return None
 
 
-# ---------------------------------------------------------------------------
-# L3-2 Overall trends: by column/By average line, to slash
-# ---------------------------------------------------------------------------
+# Average by column or row according to the requested direction.
+
 
 def global_trend_slope(
     chm_m: np.ndarray,
     trend_direction: str,
     valid_mask: np.ndarray,
 ) -> Tuple[float, Optional[str], Dict[str, Any]]:
-    """
-    trend_direction: "left_to_right" It’s worth it by column. 1D，Index with horizontal axis as column；
-                     "top_to_bottom" It’s worth it. 1D，Index with a horizontal axis as row。
-    Back (slope, answer, solve_data)。answer Yes. "increasing"/"decreasing"/"no clear change"。
+    """Fit a trend to column means or row means along the requested axis.
+
+    Return the slope, the direction label and the diagnostic data.
     """
     H, W = chm_m.shape
     finite = np.isfinite(chm_m) & (valid_mask == 1)
     solve_data: Dict[str, Any] = {"trend_direction": trend_direction}
 
     if trend_direction == "left_to_right":
-        # Average value per column -> Length W Curves
+        # Average each column for the horizontal trend.
         curve = np.full(W, np.nan)
         for c in range(W):
             col = chm_m[:, c]
@@ -653,7 +617,7 @@ def global_trend_slope(
         y = curve[valid_curve]
         solve_data["per_column_mean"] = [round(float(v), 4) for v in curve]
     else:
-        # top_to_bottom: Average per row -> Length H
+        # Average each row for the vertical trend.
         curve = np.full(H, np.nan)
         for r in range(H):
             row = chm_m[r, :]
@@ -667,7 +631,7 @@ def global_trend_slope(
         y = curve[valid_curve]
         solve_data["per_row_mean"] = [round(float(v), 4) for v in curve]
 
-    # Linear Composing slope、intercept（For debug Draw Lines）
+
     n = len(x)
     xm, ym = x.mean(), y.mean()
     slope = np.sum((x - xm) * (y - ym)) / (np.sum((x - xm) ** 2) + 1e-12)
@@ -684,12 +648,8 @@ def global_trend_slope(
     return (float(slope), answer, solve_data)
 
 
-# ---------------------------------------------------------------------------
-# Preview：L3-1/L3-3 Just... RGB Draw the dotted four quall，CHM No quadrants；L3-2 None of the whole picture ROI
-# ---------------------------------------------------------------------------
-
 def _draw_full_image_quadrants(ax, H: int, W: int, color: str = "red"):
-    """Yes. ax Draw the entire cross dash (four quares)）。"""
+
     mid_r, mid_c = H / 2.0, W / 2.0
     ax.axhline(y=mid_r, color=color, linewidth=1, alpha=0.8, linestyle="--")
     ax.axvline(x=mid_c, color=color, linewidth=1, alpha=0.8, linestyle="--")
@@ -709,7 +669,7 @@ def render_preview_l3_quadrant(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """L3-1 / L3-3：left RGB、right CHM；Just... RGB Draw a four-quare dotted line，CHM No quadrants。chm_preview_roi Yeah. L3 No impact (retention of interface)）。"""
+
     _ = chm_preview_roi  # With other levels CLI Unanimously; no mandate ROI Overlay
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
@@ -805,7 +765,7 @@ def render_preview_l3_no_roi(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """L3-2：Whole RGB + CHM，No painting. ROI Do not draw quadrant lines。chm_preview_roi Yeah. L3 No impact。"""
+
     _ = chm_preview_roi
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
@@ -1076,7 +1036,7 @@ def render_debug_l3_2(
     no_title: bool = False,
     cmap: str = DEFAULT_CMAP,
 ) -> None:
-    """L3-2 debug：and preview Same layout, only CHM Up-draw regression line (global trend by column or row)）。"""
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     H, W = chm_m.shape
 
@@ -1098,14 +1058,14 @@ def render_debug_l3_2(
         ax_chm.set_title("CHM", fontsize=12)
     ax_chm.axis("off")
 
-    # Back to Line y = slope * x + intercept，of which x Index to columns or rows
+
     if trend_direction == "left_to_right":
         x = np.arange(W, dtype=float)
     else:
-        # top_to_bottom：The regression is made of line indexes, which are still mapd to the cross-axis to make them visible.
+
         x = np.arange(H, dtype=float)
     y_val = slope * x + intercept
-    # Map height to image line coordinates: high value up (close to top)）
+
     y_plot = (vmax - y_val) / (vmax - vmin + 1e-12) * (H - 1)
     ax_chm.plot(x, y_plot, color="red", linewidth=2, alpha=0.9)
 
@@ -1120,7 +1080,7 @@ def render_debug_l3_2(
 
 
 def _mask_to_bbox(mask: np.ndarray) -> Tuple[int, int, int, int]:
-    """(r0, r1, c0, c1) External Rectangle。"""
+
     rows, cols = np.where(mask)
     if len(rows) == 0:
         return 0, 0, 0, 0
@@ -1135,7 +1095,7 @@ def render_debug_l3_1(
     no_title: bool = False,
     cmap: str = DEFAULT_CMAP,
 ) -> None:
-    """L3-1 debug：and preview Same layout, superpositioned lead structure and sub-larger structure position (flank box, peak array point)）。"""
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     H, W = chm_m.shape
     vmin, vmax = _chm_display_bounds(chm_m)
@@ -1159,7 +1119,7 @@ def render_debug_l3_1(
         ax_chm.set_title("CHM", fontsize=12)
     ax_chm.axis("off")
 
-    # Lead / Minor: Spots in rectangle frame, peaks in scattering point
+
     if "dominant_mask" in debug_info:
         dm = debug_info["dominant_mask"]
         rm = debug_info.get("runner_up_mask")
@@ -1206,7 +1166,7 @@ def render_debug_l3_3(
     no_title: bool = False,
     cmap: str = DEFAULT_CMAP,
 ) -> None:
-    """L3-3 debug：and preview Same layout, with red marking the correct answer quadrant area and pixels of the target structure in the second quadrant。"""
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     H, W = chm_m.shape
     vmin, vmax = _chm_display_bounds(chm_m)
@@ -1235,7 +1195,7 @@ def render_debug_l3_3(
     ax_chm.axis("off")
 
     mid_r, mid_c = H // 2, W // 2
-    # Correct answer quadrant to rectangle
+
     if dom_q == 0:
         r0, r1, c0, c1 = 0, mid_r, 0, mid_c
     elif dom_q == 1:
@@ -1247,7 +1207,7 @@ def render_debug_l3_3(
     for ax in (ax_rgb, ax_chm):
         rect = mpatches.Rectangle((c0, r0), c1 - c0, r1 - r0, fill=True, facecolor="red", alpha=0.2, edgecolor="red", linewidth=1.5)
         ax.add_patch(rect)
-    # Target structure pixels within the correct answer quadrant (bright reder)）
+
     dom_mask = structure_mask & (qmask == dom_q)
     if np.any(dom_mask):
         overlay_dom = np.zeros((H, W, 4))
@@ -1255,7 +1215,7 @@ def render_debug_l3_3(
         overlay_dom[dom_mask, 3] = 0.6
         for ax in (ax_rgb, ax_chm):
             ax.imshow(overlay_dom, extent=(0, W, H, 0), interpolation="nearest")
-    # Target structure pixels within the second elephant limit (same brightness, easy to compare)）
+
     second_mask = structure_mask & (qmask == second_q)
     if np.any(second_mask):
         overlay = np.zeros((H, W, 4))
@@ -1274,9 +1234,8 @@ def render_debug_l3_3(
     normalize_preview_png(out_path, PREVIEW_TARGET_SIZE)
 
 
-# ---------------------------------------------------------------------------
-# L3-1 Special Structural Location
-# ---------------------------------------------------------------------------
+# Dominant structure localization.
+
 
 def build_l3_1(
     pairs: List[Tuple[Path, Path]],
@@ -1289,7 +1248,7 @@ def build_l3_1(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L3-1：Five special types of structures, figure IV quadrant; by (structure_type, quadrant) Balance；jsonl generating by recording data lists; debug Figure。"""
+    """Generate candidates and reference records for L3-1 (structure localization)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     legend_dirs = _prepare_legend_dirs(out_dir, enabled=ablation)
@@ -1309,7 +1268,7 @@ def build_l3_1(
             by_key[(st, q)] = []
 
     total_pairs = len(pairs)
-    print(f"[L3-1] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L3-1] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
@@ -1335,7 +1294,7 @@ def build_l3_1(
                 "debug_info": debug_info,
             })
         chm_ds.close()
-        # If you specify n，& Each (structure_type, quadrant) All samples collected and finished scans early enough to be debuggered
+
         if n is not None and n > 0:
             target_per = max(1, n // (len(L3_1_STRUCTURE_TYPES) * 4))
             if all(len(by_key[k]) >= target_per for k in by_key):
@@ -1358,10 +1317,10 @@ def build_l3_1(
             return str(p)
 
     num_chosen = len(chosen)
-    print(f"[L3-1] Total {num_chosen} articles;writing GT、Preview and debug…", flush=True)
+    print(f"[L3-1] Total {num_chosen} candidates. Writing references, previews and diagnostics.", flush=True)
     with open(gt_path, "w", encoding="utf-8") as f_gt:
         for idx, item in enumerate(chosen):
-            # jsonl Order：id, chm_path, naip_path, Task Fields..., options, gt
+
             out_rec = {
                 "id": f"l3_1_{idx}",
                 "chm_path": _rel(item["chm_p"]),
@@ -1419,12 +1378,11 @@ def build_l3_1(
                 no_title=no_title,
                 cmap=cmap,
             )
-    print(f"[L3-1] completed：{num_chosen} Article -> {gt_path}, debug -> {debug_dir}", flush=True)
+    print(f"[L3-1] wrote {num_chosen} records -> {gt_path}, debug -> {debug_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
-# L3-2 Overall height trends
-# ---------------------------------------------------------------------------
+# Scene-wide height trend.
+
 
 TREND_OPTIONS = [{"key": "A", "text": "increasing"}, {"key": "B", "text": "decreasing"}, {"key": "C", "text": "no clear change"}]
 TREND_ANSWER_TO_KEY = {"increasing": "A", "decreasing": "B", "no clear change": "C"}
@@ -1441,7 +1399,7 @@ def build_l3_2(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L3-2：Left to Right/Top to bottom two directions, three options balanced；jsonl Order id/chm_path/naip_path/.../options/gt；Generate debug Trends。"""
+    """Generate candidates and reference records for L3-2 (height trends)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     legend_dirs = _prepare_legend_dirs(out_dir, enabled=ablation)
@@ -1461,7 +1419,7 @@ def build_l3_2(
             by_key[(direction, ans)] = []
 
     total_pairs = len(pairs)
-    print(f"[L3-2] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L3-2] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
@@ -1485,7 +1443,7 @@ def build_l3_2(
                 "naip_p": naip_p,
             })
         chm_ds.close()
-        # If you specify n，& Each (direction, answer) We’ll finish the scan before we get enough samples.
+
         if n is not None and n > 0:
             target_per = max(1, n // 6)
             if all(len(by_key[k]) >= target_per for k in by_key):
@@ -1508,11 +1466,11 @@ def build_l3_2(
             return str(p)
 
     num_chosen = len(chosen)
-    print(f"[L3-2] Total {num_chosen} articles;writing GT、Preview and debug…", flush=True)
+    print(f"[L3-2] Total {num_chosen} candidates. Writing references, previews and diagnostics.", flush=True)
     with open(gt_path, "w", encoding="utf-8") as f_gt:
         for idx, item in enumerate(chosen):
             sd = item["solve_data"]
-            # jsonl Order：id, chm_path, naip_path, Task Fields..., options, gt
+
             out_rec = {
                 "id": f"l3_2_{idx}",
                 "chm_path": _rel(item["chm_p"]),
@@ -1572,12 +1530,11 @@ def build_l3_2(
                 no_title=no_title,
                 cmap=cmap,
             )
-    print(f"[L3-2] completed：{num_chosen} Article -> {gt_path}, debug -> {debug_dir}", flush=True)
+    print(f"[L3-2] wrote {num_chosen} records -> {gt_path}, debug -> {debug_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
-# L3-3 Special structures with the highest distribution
-# ---------------------------------------------------------------------------
+# Quadrant counts for the target structure.
+
 
 def build_l3_3(
     pairs: List[Tuple[Path, Path]],
@@ -1591,7 +1548,7 @@ def build_l3_3(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L3-3：Five special types of structure, schematic four quadrant；jsonl generating by recording data lists; debug Figure (right quadrant)+Second Elephant Target Pixels Red）。"""
+    """Generate candidates and reference records for L3-3 (spatial counts)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     legend_dirs = _prepare_legend_dirs(out_dir, enabled=ablation)
@@ -1611,7 +1568,7 @@ def build_l3_3(
             by_key[(st, q)] = []
 
     total_pairs = len(pairs)
-    print(f"[L3-3] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L3-3] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
@@ -1643,7 +1600,7 @@ def build_l3_3(
                 "debug_info": debug_info,
             })
         chm_ds.close()
-        # If you specify n，& Each (structure_type, quadrant) We’ll finish the scan before we get enough samples.
+
         if n is not None and n > 0:
             target_per = max(1, n // (len(L3_3_STRUCTURE_TYPES) * 4))
             if all(len(by_key[k]) >= target_per for k in by_key):
@@ -1666,11 +1623,11 @@ def build_l3_3(
             return str(p)
 
     num_chosen = len(chosen)
-    print(f"[L3-3] Total {num_chosen} articles;writing GT、Preview and debug…", flush=True)
+    print(f"[L3-3] Total {num_chosen} candidates. Writing references, previews and diagnostics.", flush=True)
     with open(gt_path, "w", encoding="utf-8") as f_gt:
         for idx, item in enumerate(chosen):
             sd = item["solve_data"]
-            # jsonl Order：id, chm_path, naip_path, Task Fields..., options, gt
+
             out_rec = {
                 "id": f"l3_3_{idx}",
                 "chm_path": _rel(item["chm_p"]),
@@ -1726,30 +1683,29 @@ def build_l3_3(
                 no_title=no_title,
                 cmap=cmap,
             )
-    print(f"[L3-3] completed：{num_chosen} Article -> {gt_path}, debug -> {debug_dir}", flush=True)
+    print(f"[L3-3] wrote {num_chosen} records -> {gt_path}, debug -> {debug_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
+
 
 def _abs_path(p: str) -> Path:
     return Path(p).resolve()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="L3 Three missions. GT and preview generation (intellectual structure)）")
-    parser.add_argument("--data", type=_abs_path, default=None, help="Data Directory")
-    parser.add_argument("--out_root", type=_abs_path, default=None, help="Output Root Directory (Default) data/gt_l3_output）")
-    parser.add_argument("--n", type=int, default=None, help="Maximum sample per mission")
-    parser.add_argument("--no_title", action="store_true", help="Preview map does not show title")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=_abs_path, default=None, help="Directory containing the source CHM and NAIP chips.")
+    parser.add_argument("--out_root", type=_abs_path, default=None, help="Destination for reference files and rendered images.")
+    parser.add_argument("--n", type=int, default=None, help="Maximum number of examples per task.")
+    parser.add_argument("--no_title", action="store_true", help="Omit titles from the rendered previews.")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="CHM/Colour Scheme")
-    parser.add_argument("--ablation", action="store_true", help="Enable Seduction Mode (with L1 Alignment）")
+    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="Colormap for the rendered height layer.")
+    parser.add_argument("--ablation", action="store_true", help="Render presentation variants using existing reference records.")
     parser.add_argument(
         "--chm_preview_roi",
         action="store_true",
-        help="Consistency with other levels：L3 None ROI superposition, this parameter is not working",
+        help="Select the CHM region shown in the preview.",
     )
 
     sub = parser.add_subparsers(dest="task", required=True)
@@ -1770,7 +1726,7 @@ def main():
     print("I’m finding it. CHM/NAIP Match…", flush=True)
     pairs = discover_pairs(data_root)
     if not pairs:
-        raise SystemExit("No one found CHM/NAIP Match")
+        raise SystemExit("No one found CHM/NAIP pairs")
     print(f"Loaded {len(pairs)} pairs;out: {out_root}", flush=True)
 
     n = getattr(args, "n", None) or args.n

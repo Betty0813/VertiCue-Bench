@@ -1,47 +1,42 @@
 from typing import Any, Dict, Optional
 
 def _infer_task_from_qid(question_id: Optional[str]) -> str:
-    """
-    According to question_id Roughly extrapolated task type (e.g., l1_*, l4_2_* Wait.），Unifiedly returns to lowercase。
-    """
+    """Normalize a question ID for task-prefix matching."""
     if not question_id:
         return ""
     return str(question_id).strip().lower()
 
 
 def _subimage_enum_for_task(task_id: str) -> list[str]:
-    """
-    Under different missions subimage_key Legal value：
-    - L1/L2/L3/L4-1/L5-3: only
-    - L4-2/L5-1: A,B,C,D
-    - L4-3: left,right
-    - L5-2: up,low
-    Other unknown tasks retreated only。
+    """Return model-facing panel keys for the current task.
+
+    L4-1, L4-2 and SGF use A through D. CC uses left and right.
+    CMD uses up and low. L1, L2, L3, OSP and unknown tasks use only.
     """
     t = task_id or ""
-    # L4-1 Allows separate queries for four boxes（A/B/C/D），Coordinates are in the map. 256×256 Scope
+    # The four keys identify alternatives for a single tool query.
     if t.startswith(("l4_1_", "l4_2_", "l5_1_")):
         return ["A", "B", "C", "D"]
     if t.startswith("l4_3_"):
         return ["left", "right"]
     if t.startswith("l5_2_"):
         return ["up", "low"]
-    # L1/L2/L3/L4-1/L5-3 and unidentifiable tasks, common use only
+    # L1, L2, L3, OSP and unknown tasks use the single-panel key.
     return ["only"]
 
 
 def _coord_size_for_task(record: Dict[str, Any]) -> Optional[tuple[int, int]]:
-    """
-    Infering from current sample CHM Top of the coordinates (H, W)，For use in tools schema It’s... description Write “Yes. < H/W”。
-    - L4-1/L4-2：Use roi_size（Crop block size when generated）
-    - Other（L1/L2/L3/L4-3/L5-*）：Priority Read image_size
-    If missing, yes. L5-* Back to 256×256（and GT Generate scripts that are consistent），Otherwise, return None。
+    """Return (height, width) for the tool coordinate system.
+
+    L4-1 prefers image_size and falls back to roi_size.
+    L4-2 prefers roi_size and falls back to image_size.
+    Other tasks use image_size. Missing L5 dimensions default to 256 by 256.
     """
     qid = record.get("question_id") or record.get("id") or ""
     task_id = _infer_task_from_qid(qid)
 
     size = None
-    # L4-1：Models are on the whole picture. 256×256 Four are observed in the graph. ROI，So the top of the coordinates is by the whole map. image_size
+    # For L4-1, locate the requested RGB region on the full registered grid.
     if task_id.startswith("l4_1_"):
         size = record.get("image_size") or record.get("roi_size")
     elif task_id.startswith("l4_2_"):
@@ -64,5 +59,3 @@ def _coord_size_for_task(record: Dict[str, Any]) -> Optional[tuple[int, int]]:
     if h is None or w is None or h <= 0 or w <= 0:
         return None
     return h, w
-
-

@@ -1,4 +1,4 @@
-# Selected from SpatialClaw's requirements-agent plus the existing WildBench CHM/AE-3 dependencies.
+# Selected from SpatialClaw's requirements-agent plus the existing WildBench CHM/dependencies.
 langgraph>=0.2,<2
 langchain-core>=0.3,<2
 openai>=1,<3

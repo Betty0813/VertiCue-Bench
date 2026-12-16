@@ -1,25 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-gt_l5_build.py
+"""Generate SGF, CMD and OSP candidates from registered imagery.
 
-According to docs/tasks.md Medium L5 and the three mandates of the docs/L5 Task GT Setting norms.md For the highest priority，
-From data/ Down CHM–NAIP Matching data generation GT(jsonl) And Preview (previews / RGB)。
-
-Data Read and Path Parsing Rules and scripts/calibrate_l5_params.py Consistency：
-- Priority Use docs/metadata/files.csv Index as sample；
-- resolve_chm_path / resolve_naip_path Support the same 10-381 Next y3 Subdirectories (e.g., 381、382、383）。
-
-Output Default Root Directory：scripts/gt_l5/
-  L5-1/L5-2/L5-3 Each subdirector, containing：
-  - gt_l5_<k>.jsonl
-  - previews/
-  - rgb/（L5-1 Single；L5-2 Each sample is a puzzle up and down.；L5-3 Single）
-
-Modifiable parameters (reasonable relaxation to increase production, priority change) when sample volumes are insufficient config/CLI，Change here default）：
-- L5-2（Original L5-3）: S_rgb_pair（L5_3）；CLI: --l5_1_S_rgb, --l5_1_disable_rgb_ambiguity
-- L5-3（Original L5-4）water: P_water_hard, P_water_trap, P_water_ok（L5_4.water）；Geometry: r_in, R_out_max, M_sep（L5_4）；Constraints: Water traps must exist
-- L5-1 RGB Dissensed.: S_rgb（L5_1）
+The corresponding legacy configuration keys are L5_1, L5_3 and L5_4.
+See docs/construction.md for the limitations of the legacy OSP sampler.
 """
 
 from __future__ import annotations
@@ -49,15 +33,11 @@ from scipy import ndimage
 from gt_multi_image import save_multi_l5_1_rgb_chm, save_multi_l5_2_rgb_chm, save_multi_rgb_chm_3col
 
 
-# -----------------------------
-# Constant (and L1/L2/L3/L4 Consistency）
-# -----------------------------
-
 CHM_NODATA = 65535
 PREVIEW_TARGET_SIZE = (1755, 761)  # (W, H)
-CHM_SIZE = 256  # CHM 256×256（1m）
+CHM_SIZE = 256
 
-# CHM Render Colour (through CLI Overwrite）
+
 DEFAULT_CMAP = "terrain"
 CMAP_CHOICES = ["terrain", "gray", "viridis", "turbo"]
 COLORBAR_MODE_CHOICES = {"normal", "blank", "tick_shift_plus2", "tick_scale_x1_5", "tick_scale_x2"}
@@ -68,7 +48,7 @@ ABLATION_CMAP_DIR_TO_NAME = {
     "turbo": "turbo",
 }
 
-# rgb/ Export top of the chart「RGB」Subtitle：L5-1/2/3 Harmonized numbers with fonts；y Remove the white edge strips vertically medium line (cooperative) va=center）
+
 L5_RGB_FIG_TITLE_PAD_PX = 32
 L5_RGB_FIG_TITLE_FS = 12
 L5_RGB_FIG_TITLE_TEXT_KW = dict(
@@ -81,11 +61,7 @@ L5_RGB_FIG_TITLE_TEXT_KW = dict(
 
 
 def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW_TARGET_SIZE) -> None:
-    """
-    Saved preview PNG Normalize to fixed size：
-    - If height is consistent but the width is narrower: right and left symmetry padding（- Yes, sir. target Kuan；
-    - Other situation: overall resize Present. target Dimensions。
-    """
+    """Normalize the rendered preview dimensions without changing the source raster."""
     tw, th = target_size
     img = mpimg.imread(out_path)
     if img.ndim == 2:
@@ -127,9 +103,7 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
 
 
 def normalize_preview_png_width_only(out_path: Path, target_width: int = PREVIEW_TARGET_SIZE[0]) -> None:
-    """
-    Only regularize width to target_width，High scale (mainly for) L5-2：Up and down double layer, allow higher）。
-    """
+
     img = mpimg.imread(out_path)
     if img.ndim == 2:
         img = np.stack([img, img, img], axis=-1)
@@ -160,13 +134,8 @@ def _prepare_legend_dirs(out_dir: Path, enabled: bool = False) -> Optional[Dict[
     return legend_dirs
 
 
-# -----------------------------
-# Data Index and Path Parsing (Symmetrical) calibrate_l5_params.py）
-# -----------------------------
-
-
 def lc_code_to_name(code: int) -> Optional[str]:
-    # and calibrate_l5_params.py Convergence name
+    # Use the class labels from calibrate_l5_params.py.
     mapping = {
         11: "water",
         41: "forest",
@@ -182,12 +151,7 @@ def lc_code_to_name(code: int) -> Optional[str]:
 
 
 def resolve_chm_path(data_root: Path, chm_rel: str) -> Optional[Path]:
-    """
-    and calibrate_l5_params.py Consistency：
-    - Try it first. data_root / chm_rel
-    - Try again. chm/{zone}-{y3}/{y3}/rest
-    - If not yet: in chm/{zone}-*/{y3}/rest Medium detector (support for same 10-381 Next y3 Subdirectories）
-    """
+
     path = data_root / chm_rel
     if path.exists():
         return path
@@ -217,7 +181,7 @@ def resolve_chm_path(data_root: Path, chm_rel: str) -> Optional[Path]:
 
 
 def resolve_naip_path(data_root: Path, naip_rel: str) -> Optional[Path]:
-    """Same resolve_chm_path Rule, directory from naip/ Action.。"""
+
     path = data_root / naip_rel
     if path.exists():
         return path
@@ -300,9 +264,7 @@ def load_chip_rows(files_csv: Path, data_root: Path, zone: int = 10) -> List[Chi
     return out
 
 
-# -----------------------------
-# CHM / NAIP Read and Match
-# -----------------------------
+# Align the source imagery to the CHM grid.
 
 
 def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]:
@@ -315,14 +277,7 @@ def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]
 def read_naip_rgbn_mask_warp_to_chm(
     naip_path: Path, chm_ds: rasterio.DatasetReader
 ) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray], np.ndarray]:
-    """
-    Will NAIP It’s... RGB、NIR、mask - Yes, sir. CHM Grid。
-    Back：
-    - rgb_chm: [H,W,3] float32 in [0,1]
-    - valid_chm: [H,W] uint8 0/1 (mask==1)
-    - nir_chm: [H,W] float32 in [0,1] or None（If nothing NIR）
-    - g_chm: [H,W] float32 in [0,1]（Easy. NDWI）
-    """
+    """Align the RGB and near-infrared bands and the valid-pixel mask to the CHM grid."""
     with rasterio.open(naip_path) as nds:
         r = nds.read(1).astype(np.float32)
         g = nds.read(2).astype(np.float32)
@@ -383,21 +338,13 @@ def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
     return vmin, vmax
 
 
-# -----------------------------
-# Visual features：RGB Histogram cosine similarities (for 2D Dissenting）
-# -----------------------------
-
-
 def rgb_hist_feature(rgb: np.ndarray, bins: int = 8) -> np.ndarray:
-    """
-    rgb: [H,W,3] in [0,1]
-    Back L1 After the uniformization. 3D Histogram feature vector（8×8×8 default）。
-    """
+
     x = np.clip(rgb, 0.0, 1.0)
     H, W, _ = x.shape
     if H == 0 or W == 0:
         return np.zeros((bins ** 3,), dtype=np.float32)
-    # Will [0,1] Map [0,bins-1]
+    # Map normalized color values to histogram bins.
     q = np.floor(x * bins).astype(np.int32)
     q = np.clip(q, 0, bins - 1)
     idx = q[..., 0] * (bins * bins) + q[..., 1] * bins + q[..., 2]
@@ -417,11 +364,6 @@ def cosine_sim(a: np.ndarray, b: np.ndarray, eps: float = 1e-8) -> float:
     return float(np.dot(a, b) / (math.sqrt(da * db) + eps))
 
 
-# -----------------------------
-# Cover me up./Statistics：mean_h、water_frac、L5-3 Circle ROI
-# -----------------------------
-
-
 def ndvi(nir: np.ndarray, red: np.ndarray, eps: float = 1e-6) -> np.ndarray:
     return (nir - red) / (nir + red + eps)
 
@@ -439,18 +381,12 @@ def compute_mean_h_for_land_cover(
     land_cover: str,
     cfg: Dict[str, Any],
 ) -> Optional[float]:
-    """
-    L5-1 / L5-2 It’s for. mean_h（Strictly. L5 Normative calibre）：
-    - M_valid = (valid==1) AND isfinite(chm)
-    - forest/shrubland: M = M_valid AND NDVI>t_veg
-    - water: M = M_valid AND NDWI>t_ndwi AND NDVI<t_ndvi_water AND NIR<t_nir_water
-    And do it. N_min / p_min(lc) Quality threshold。
-    """
+    """Restrict the height mean to valid pixels under the requested class mask."""
     M_valid = (valid == 1) & np.isfinite(chm_m)
     n_valid = int(M_valid.sum())
     if n_valid == 0:
         return None
-    # Quality threshold: with calibrate Scripts Same Style (conservative default here)，water Higher）
+
     N_min = int(cfg.get("N_min", 100))
     p_min_veg = float(cfg.get("p_min_veg", 0.30))
     p_min_water = float(cfg.get("p_min_water", 0.50))
@@ -523,20 +459,13 @@ def water_frac_in_circle(
     return float(np.mean(fracs)) if fracs else None
 
 
-# -----------------------------
-# Rendering: Puzzle（previews）and RGB Export
-# -----------------------------
-
-
 def save_rgb_png(out_path: Path, rgb: np.ndarray) -> bool:
-    """
-    Save untitled RGB PNG。Returns successful (sizes must be consistent)）。
-    """
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if rgb.ndim != 3 or rgb.shape[-1] != 3:
         return False
     mpimg.imsave(out_path, np.clip(rgb, 0.0, 1.0))
-    # Read Back Checks Same Size (avoids some writing)/Type leads to abnormality）
+
     img = mpimg.imread(out_path)
     return img.shape[0] == rgb.shape[0] and img.shape[1] == rgb.shape[1]
 
@@ -603,14 +532,10 @@ def render_preview_l5_1(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """
-    L5-1 Jigsaw：
-    [ RGB 2×2 ] | [ CHM 2×2 ] | [ Colorbar/blank ]
-    Yes. RGB and CHM Rendering at the centre of the four crop blocks A/B/C/D Letters (Fold and Fonts) L4-2/L4-3 Unanimously.）。
-    """
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     keys = ["A", "B", "C", "D"]
-    # The gap between the four blocks, which is shrugged to the right size, is more loose.
+
     gap = max(1, (CHM_SIZE // 16) * 2)
     tile = CHM_SIZE
     mos_h = 2 * tile + gap
@@ -652,14 +577,14 @@ def render_preview_l5_1(
         ax_chm.set_title("CHM", fontsize=12)
     ax_chm.axis("off")
 
-    # Yes. RGB / CHM Add Center Below Panel A/B/C/D Letters (Black, by word and RGB/CHM Subheadings are identical）
+
     text_kwargs = dict(color="black", fontsize=12, ha="center", va="top")
     # RGB Panel
     tile = CHM_SIZE
-    # Up line.
+    # Upper row.
     ax_rgb.text(tile * 0.5, tile + 2, "A", **text_kwargs)
     ax_rgb.text(tile + gap + tile * 0.5, tile + 2, "B", **text_kwargs)
-    # Down row.
+    # Lower row.
     ax_rgb.text(tile * 0.5, tile + gap + tile + 2, "C", **text_kwargs)
     ax_rgb.text(tile + gap + tile * 0.5, tile + gap + tile + 2, "D", **text_kwargs)
 
@@ -712,12 +637,9 @@ def render_preview_l5_2(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """
-    L5-2 Jigsaw (up and down two rows; each row) RGB|CHM；Colour bars across two lines）。
-    Require: The puzzle is consistent with other layers and can be higher; 4 RGB/CHM Map fills the available area to the maximum extent possible, with minimal blanks。
-    """
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    # Increase total height and compress up and down/Left and right edges and line spacing, four. 256×256 Zoom in as much as you can.
+
     fig = plt.figure(figsize=(11, 11), dpi=160)
     gs = fig.add_gridspec(2, 3, width_ratios=[1.0, 1.0, 0.06], wspace=0.05, hspace=0.03)
     ax_rgb_up = fig.add_subplot(gs[0, 0])
@@ -738,8 +660,7 @@ def render_preview_l5_2(
         ax_rgb_up.set_title("RGB", fontsize=12)
         ax_chm_up.set_title("CHM", fontsize=12)
 
-    # Yes. RGB Add Left Column up / low Mark (Fold and Fonts) L4-2/L4-3 Unanimously.），A little bit of the image itself to avoid being too close.
-    # Use axis coordinates x<0 and clip_on=False，Make Text In RGB Left panel with white area。
+
     text_kwargs = dict(color="black", fontsize=12, ha="right", va="center", clip_on=False)
     ax_rgb_up.text(
         -0.03,
@@ -759,7 +680,7 @@ def render_preview_l5_2(
     ticks_used = render_colorbar_axis(
         fig, ax_cbar, im, show=show_colorbar, colorbar_mode=colorbar_mode, fixed_ticks=fixed_ticks
     )
-    # Reduce the top and bottom edges and make the image area as full of canvas as possible
+
     fig.subplots_adjust(left=0.03, right=0.97, top=0.96, bottom=0.04)
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
@@ -814,10 +735,7 @@ def render_preview_l5_3(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """
-    L5-3 Jigsaw：
-    [ RGB + ROI(A/B/C) ] | [ CHM + ROI(A/B/C) ] | [ Colorbar/blank ]
-    """
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig, axs = plt.subplots(
         1,
@@ -877,11 +795,6 @@ def render_preview_l5_3(
     return ticks_used
 
 
-# -----------------------------
-# Mission realization
-# -----------------------------
-
-
 def _rel_to_data_root(data_root: Path, p: Path) -> str:
     try:
         return str(p.relative_to(data_root))
@@ -908,12 +821,7 @@ def build_l5_1(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """
-    L5-1：4 Independent chip Spelling 2×2（A/B/C/D），Objective semantic class x ∈ {forest, shrubland, water}；
-    Only one option is met at the same time：lc==x and mean_h ∈ T_range(x)（- Yeah. δ_in/δ_out Buffer）。
-    Also require strong interference: include at least“Syntax is correct geometry”and“Missyntax geometry correct”。
-    Press gt(A/B/C/D) Balance。
-    """
+    """Generate candidates and reference records for L5-1 (semantic and geometric fusion)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     rgb_dir = out_dir / "rgb"
@@ -932,23 +840,23 @@ def build_l5_1(
     gt_path = out_dir / "gt_l5_1.jsonl"
 
     rng = random.Random(seed)
-    # Only three categories remain
+    # Limit SGF to the three supported land-cover classes.
     pool = [c for c in chips if c.land_cover_name in ("forest", "shrubland", "water")]
     if not pool:
-        raise SystemExit("L5-1：Yes. files.csv Not found forest/shrubland/water sample。")
+        raise SystemExit("L5-1 requires forest, shrubland or water chips in files.csv.")
 
-    # The sample can be adjusted when the sample is insufficient：S_rgb（or --l5_1_S_rgb / --l5_1_disable_rgb_ambiguity）, delta_in, delta_out
+
     params = cfg["L5_1"]
     T_range = params["T_range"]
     delta_in = float(params.get("delta_in", 0.0))
     delta_out = float(params.get("delta_out", 0.0))
     S_rgb = float(params.get("S_rgb", 0.0)) if S_rgb_override is None else float(S_rgb_override)
 
-    # For compute_mean_h threshold value (and calibrate Default Unanimous）
+
     mean_cfg = {
         "t_veg": 0.20,
         "N_min": 100,
-        # and scripts/calibrate_l5_params.py Statistical consistency: production is assured and then thresholds/Buffers are stable.
+        # Follow the calibration mask definitions.
         "p_min_veg": 0.05,
         "p_min_water": 0.05,
         "t_ndwi_water": 0.20,
@@ -960,7 +868,7 @@ def build_l5_1(
     targets = ["forest", "shrubland", "water"]
 
     max_trials = 60000 if n is None else max(2000, n * 200)
-    # Pool distribution (used to determine whether there are too few samples)）
+
     pool_counts: Dict[str, int] = {"forest": 0, "shrubland": 0, "water": 0}
     for c in pool:
         if c.land_cover_name in pool_counts:
@@ -985,7 +893,7 @@ def build_l5_1(
         flush=True,
     )
 
-    # Counting the cause of failure (for positioning)“The screening conditions are too stringent.”What’s the point of the card?）
+
     fail = {
         "mean_h_none": 0,
         "unique_gt_fail": 0,
@@ -1004,13 +912,13 @@ def build_l5_1(
                 flush=True,
             )
         x = rng.choice(targets)
-        # Smoke. 4 One. chip
+
         opts = rng.sample(pool, 4)
         opt_keys = ["A", "B", "C", "D"]
         per_opt: Dict[str, Dict[str, Any]] = {}
         rgbs: Dict[str, np.ndarray] = {}
         chms: Dict[str, np.ndarray] = {}
-        # Calculate each option first lc and mean_h，Skip if any of them fail
+
         ok_flags: Dict[str, bool] = {}
         sem_flags: Dict[str, bool] = {}
         geo_flags: Dict[str, bool] = {}
@@ -1033,12 +941,12 @@ def build_l5_1(
                 fail["mean_h_none"] += 1
                 success = False
                 break
-            # Conditional determination (with buffer)）
+
             Tr = T_range[x]
             t_low = float(Tr["T_low"])
             t_high = float(Tr["T_high"])
             cond_sem = (lc == x)
-            # The rule must be more.“Centred”，Negative examples are used to get out of the area as much as possible if you use geometry to interfere.）
+
             cond_geo = (t_low <= mean_h <= t_high)
             sem_flags[k] = cond_sem
             geo_flags[k] = cond_geo
@@ -1057,43 +965,41 @@ def build_l5_1(
 
         if not success:
             continue
-        # Only correct
+        # Require a unique answer.
         oks = [k for k in opt_keys if ok_flags.get(k)]
         if len(oks) != 1:
             fail["unique_gt_fail"] += 1
             continue
         gt = oks[0]
-        # Buffer constraint: correct entry mean_h ♪ To fall ♪ [T_low+δ_in, T_high-δ_in]
+
         t_low = float(T_range[x]["T_low"])
         t_high = float(T_range[x]["T_high"])
         mh_gt = float(per_opt[gt]["mean_h_m"])
         if not (t_low + delta_in <= mh_gt <= t_high - delta_in):
             fail["pos_delta_in_fail"] += 1
             continue
-        # - I’m not sure.（0312 Relax. v1.1）：
-        # - forest/shrubland：Must be at least there. 1 One. “Syntax is correct but geometry error” Interference（A Type），Geometry must work.；
-        # - water：Priority presence “Geometric correctness but semantic error” Interference（B Type），If the sample is not sufficient A/B Any presence is sufficient.。
+
+
         has_sem_ok_geo_bad = any(sem_flags[k] and (not geo_flags[k]) for k in opt_keys if k != gt)  # A Type
         has_geo_ok_sem_bad = any((not sem_flags[k]) and geo_flags[k] for k in opt_keys if k != gt)  # B Type
         if x in ("forest", "shrubland"):
             if not has_sem_ok_geo_bad:
                 fail["missing_strong_distractors"] += 1
                 continue
-        else:  # x == "water"（or when it is extended to another category in the future, keep“At least one kind of interference must exist.”）
+        else:
             if not (has_geo_ok_sem_bad or has_sem_ok_geo_bad):
                 fail["missing_strong_distractors"] += 1
                 continue
-        # Negative Geometric Errors“Try.”The soft restraints far from the threshold are 0312 The relaxing version is no longer a hard threshold, and only the only correctness is left here.，
-        # No more geometry errors.“Far”And throw away the sample to raise the sample.。
-        # 2D Visually ambiguous（0312 Relaxation: at least one jamming and correct entry exists RGB Higher similarities）
+
+
         if not disable_rgb_ambiguity:
             f_gt = rgb_hist_feature(rgbs[gt], bins=8)
-            # By“All interferences are required. ≥ S_rgb”Relax“At least there is. 1 A jamming item makes it similar. ≥ S_rgb”
+
             if not any(cosine_sim(f_gt, rgb_hist_feature(rgbs[k], bins=8)) >= S_rgb for k in opt_keys if k != gt):
                 fail["rgb_ambiguity_fail"] += 1
                 continue
 
-        # CHM Colour strips vmin/vmax（By the sample. 4 Chang CHM Joint distribution）
+
         all_vals = np.concatenate([xv[np.isfinite(xv)].reshape(-1) for xv in chm_vals_all if np.any(np.isfinite(xv))], axis=0)
         if all_vals.size == 0:
             fail["empty_chm_vals"] += 1
@@ -1103,7 +1009,7 @@ def build_l5_1(
         if vmax <= vmin:
             vmax = vmin + 1.0
 
-        # Records (evidence) GT By normative）
+
         evidence = {
             "target": {"x": x, "T_range_m": [float(T_range[x]["T_low"]), float(T_range[x]["T_high"])]},
             "per_option": per_opt,
@@ -1135,10 +1041,10 @@ def build_l5_1(
         if n is not None and n > 0:
             target_per = max(1, n // 4)
             if min(len(by_gt[k]) for k in "ABCD") >= target_per:
-                print(f"[L5-1] Sufficient samples were collected (each) ≥{target_per}），End sampling early", flush=True)
+                print(f"[L5-1] Reached the minimum per group ({target_per}), stopping sampling", flush=True)
                 break
 
-    # Balance sampling
+    # Balance the sampled candidates.
     target_per = max(1, (n or 999999) // 4)
     chosen: List[Dict[str, Any]] = []
     for k in "ABCD":
@@ -1158,10 +1064,10 @@ def build_l5_1(
             chm_path = _rel_to_data_root(data_root, chip_map[gt_key].chm_path)
             naip_path = _rel_to_data_root(data_root, chip_map[gt_key].naip_path)
             ev = dict(base["evidence_gt"])
-            # evidence_gt Get it out of the house. gt Fields
+            # Store the evidence used during construction.
             ev.pop("gt", None)
             ev["per_option_paths"] = {
-                # image_size Record four crop blocks used in puzzles RGB/CHM Image Size（L5-1 Four squares.）
+
                 "image_size": [CHM_SIZE, CHM_SIZE],
                 **{
                     k: {
@@ -1181,7 +1087,7 @@ def build_l5_1(
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-            # RGB：Save white edges with A/B/C/D Marked 2×2 mosaic，and previews left RGB Panel style is identical
+
             gap = max(1, (CHM_SIZE // 16) * 2)
             tile = CHM_SIZE
             mos_h = 2 * tile + gap
@@ -1192,9 +1098,9 @@ def build_l5_1(
             rgb_mos[tile + gap : tile + gap + tile, 0:tile] = item["rgbs"]["C"]
             rgb_mos[tile + gap : tile + gap + tile, tile + gap : tile + gap + tile] = item["rgbs"]["D"]
 
-            # Add a white edge to the outer circle and render the letters to avoid being cut or appearing abrupt; leave them above「RGB」Subtitle area
+
             pad_rgb_title = L5_RGB_FIG_TITLE_PAD_PX
-            pad_y = CHM_SIZE // 16       # Title area and mosaic ♪ The white edge between the
+            pad_y = CHM_SIZE // 16
             pad_x = CHM_SIZE // 16       # White Side, Left and Right
             pad_bottom = CHM_SIZE // 8   # The bottom white side is bigger. Make sure the letters are empty below.
             top0 = pad_rgb_title + pad_y
@@ -1215,10 +1121,10 @@ def build_l5_1(
                 **L5_RGB_FIG_TITLE_TEXT_KW,
             )
             text_kwargs = dict(color="black", fontsize=12, ha="center", va="top")
-            # Up line.
+            # Upper row.
             ax_rgb.text(pad_x + tile * 0.5, top0 + tile + 4, "A", **text_kwargs)
             ax_rgb.text(pad_x + tile + gap + tile * 0.5, top0 + tile + 4, "B", **text_kwargs)
-            # Down row.）
+
             ax_rgb.text(pad_x + tile * 0.5, top0 + tile + gap + tile + 4, "C", **text_kwargs)
             ax_rgb.text(
                 pad_x + tile + gap + tile * 0.5,
@@ -1313,7 +1219,7 @@ def build_l5_1(
         flush=True,
     )
     if len(chosen) == 0:
-        # Just“No samples found.”Print failed cause is aggregated to avoid brushing
+
         print(f"[L5-1] NOTE: 0 samples collected. fail_reasons={fail}", flush=True)
 
 
@@ -1329,12 +1235,7 @@ def build_l5_2(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """
-    L5-2：Two. patch（Go! Go!/Down），RGB Try to be similar; ask which is more likely target ∈ {mature high-canopy forest, young forest, low-stature shrubland}。
-    - Type determination: by norm land_cover + geo_score It’s... is_high/is_low（Threshold collection tolerance error）。
-    - Outputs: by subprogramme gt(A/B) Balance，target - Let’s try to balance the three.。
-    - Picture: Saved 2 pairs of matches RGB（up/down）Present. rgb/，Filename Distinguishing up/down。
-    """
+    """Generate candidates and reference records for L5-2 (canopy maturity discrimination)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     rgb_dir = out_dir / "rgb"
@@ -1353,7 +1254,7 @@ def build_l5_2(
     gt_path = out_dir / "gt_l5_2.jsonl"
 
     rng = random.Random(seed)
-    # The sample can be adjusted when the sample is insufficient：S_rgb_pair（config L5_3）
+
     params = cfg["L5_3"]
     T_range = params["T_range"]
     K_T = int(params["K_T"])
@@ -1363,7 +1264,7 @@ def build_l5_2(
 
     pool = [c for c in chips if c.land_cover_name in ("forest", "shrubland")]
     if len(pool) < 20:
-        raise SystemExit("L5-2：forest/shrubland Insufficient sample。")
+        raise SystemExit("L5-2 requires more forest or shrubland chips.")
 
     mean_cfg = {
         "t_veg": 0.20,
@@ -1434,9 +1335,9 @@ def build_l5_2(
                 flush=True,
             )
         target = rng.choice(targets)
-        # Two first. chip，Check after the type is determined rgb Similarity
+
         c1, c2 = rng.sample(pool, 2)
-        # load both
+        # Load both candidate images.
         chm1, ds1 = read_chm_meters(c1.chm_path)
         rgb1, v1, nir1, g1 = read_naip_rgbn_mask_warp_to_chm(c1.naip_path, ds1)
         ds1.close()
@@ -1461,12 +1362,12 @@ def build_l5_2(
         is_t2 = info2["type"] == target
         if is_t1 == is_t2:
             continue  # It has to happen. target
-        # RGB Similarity Constraint
+        # Check visual similarity between candidates.
         sim = cosine_sim(rgb_hist_feature(rgb1, bins=8), rgb_hist_feature(rgb2, bins=8))
         if sim < S_rgb_pair:
             continue
 
-        # Up and Down Random：A=Go! Go!，B=Down
+
         if rng.random() < 0.5:
             up = (c1, rgb1, chm1, info1, is_t1)
             dn = (c2, rgb2, chm2, info2, is_t2)
@@ -1475,7 +1376,7 @@ def build_l5_2(
             dn = (c1, rgb1, chm1, info1, is_t1)
         gt = "A" if up[4] else "B"
 
-        # Colour range: two top and bottom CHM Union
+        # Use the same color limits for both CHM panels.
         vals = np.concatenate(
             [up[2][np.isfinite(up[2])].reshape(-1), dn[2][np.isfinite(dn[2])].reshape(-1)], axis=0
         )
@@ -1496,17 +1397,17 @@ def build_l5_2(
             "gt": gt,
         }
         rec = {
-            # Field meaning is consistent with other levels: records“Correct Options”Original Path；
-            # There’s another one. evidence_gt Record up and down patch Paths。
+
+
             "chm_path": _rel_to_data_root(data_root, up[0].chm_path) if gt == "A" else _rel_to_data_root(data_root, dn[0].chm_path),
             "naip_path": _rel_to_data_root(data_root, up[0].naip_path) if gt == "A" else _rel_to_data_root(data_root, dn[0].naip_path),
             "evidence_gt": evidence,
             "options": [{"key": "A", "text": "Up"}, {"key": "B", "text": "Bottom"}],
             "gt": gt,
         }
-        # per_option_paths:
-        # - First field image_size Record puzzles used RGB/CHM Dimensions
-        # - Follow-up Index From A/B For up/low，Match/Next two. patch Paths
+
+        # Store the panel dimensions as [height, width].
+
         h_img, w_img, _ = up[1].shape
         rec["evidence_gt"]["per_option_paths"] = {
             "image_size": [int(h_img), int(w_img)],
@@ -1532,7 +1433,7 @@ def build_l5_2(
         )
 
         if n is not None and n > 0:
-            # Objective: Each target At least. n/3，and A/B Balance
+
             per_target = max(1, n // 3)
             if all(
                 min(len(by_target_gt[t]["A"]), len(by_target_gt[t]["B"])) >= max(1, per_target // 2)
@@ -1541,7 +1442,7 @@ def build_l5_2(
                 print("[L5-2] Three categories are met target It’s... A/B Balance collection threshold, early end of sampling", flush=True)
                 break
 
-    # Balance: first target Three equal groups, then within each category. A/B Balance
+    # Balance by target class.
     per_target_total = (n or 999999) // 3
     if per_target_total <= 0:
         per_target_total = 999999
@@ -1576,8 +1477,7 @@ def build_l5_2(
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-            # rgb：Save with previews Left column is identical RGB Jigsaw (up)/Next two middle bands），Single，
-            # And then the outer circle is marked with white edges. up/low，Avoiding text from being cropped or pasted too close
+
             rgb_up = item["rgb_up"]
             rgb_dn = item["rgb_dn"]
             h, w, _ = rgb_up.shape
@@ -1588,7 +1488,7 @@ def build_l5_2(
             rgb_stack[:h, :, :] = rgb_up
             rgb_stack[h + gap : h + gap + h, :, :] = rgb_dn
 
-            # Left and right/Top-down white: slightly wider left, here up/low leaving space; other tops「RGB」Subtitle area
+
             pad_rgb_title = L5_RGB_FIG_TITLE_PAD_PX
             pad_left = CHM_SIZE // 8
             pad_right = CHM_SIZE // 16
@@ -1610,13 +1510,13 @@ def build_l5_2(
                 "RGB",
                 **L5_RGB_FIG_TITLE_TEXT_KW,
             )
-            # Add the middle point to the left white side with data coordinates up/low（Move a little inside the image.）
+
             text_kwargs = dict(color="black", fontsize=10, ha="right", va="center")
-            # Upchart Centre y Coordinates (on canvas Coordinate System）
+
             y_up = pad_top + h * 0.5
-            # Center of the bottom chart y Coordinates
+
             y_low = pad_top + h + gap + h * 0.5
-            # Tab position inside left white side, close. RGB Image
+
             x_label = pad_left * 0.8
             ax_rgb.text(x_label, y_up, "up", **text_kwargs)
             ax_rgb.text(x_label, y_low, "low", **text_kwargs)
@@ -1732,11 +1632,7 @@ def build_l5_3(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """
-    L5-3：Same chip Up sampling 3 Circle ROI(A/B/C)，Use“Water hardening. + Open the inner circle. + Outer circle cover. + Radius tolerance error + Stability”Camp selection。
-    ROI ♪ Overlaying the renderin’ ♪ RGB and CHM Up; if yes ROI Must be rewrite.）。
-    Press gt(A/B/C) Balance. The parameters are from config L5_4。
-    """
+    """Generate OSP candidate sites and apply the structural and water filters."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     rgb_dir = out_dir / "rgb"
@@ -1755,7 +1651,7 @@ def build_l5_3(
     gt_path = out_dir / "gt_l5_3.jsonl"
 
     rng = random.Random(seed)
-    # The sample can be adjusted when the sample is insufficient：r_in, R_out_min/R_out_max, M_sep；water: P_water_hard, P_water_trap, P_water_ok（config L5_4）
+
     params = cfg["L5_4"]
     r_in = int(params["r_in"])
     R_out_min = int(params["R_out_min"])
@@ -1773,10 +1669,10 @@ def build_l5_3(
     P_win = float(params["stability"]["P_win"])
     delta_score = float(params["stability"]["delta_score"])
 
-    # From existence only NIR ♪ Picking out of the sample ♪（NAIP count>=4 Talent. NDWI）
+
     pool = list(chips)
     if not pool:
-        raise SystemExit("L5-3：Sample pool is empty.。")
+        raise SystemExit("L5-3 has no candidate chips.")
 
     by_gt: Dict[str, List[Dict[str, Any]]] = {k: [] for k in "ABC"}
     R_set = np.linspace(R_out_min, R_out_max, K_R).astype(int).tolist()
@@ -1811,10 +1707,9 @@ def build_l5_3(
     }
 
     def sample_centers() -> Optional[Dict[str, Tuple[int, int]]]:
-        # centers_rc: (row, col)
-        # Normative original requirement: non-crossing of outer circle dist(center,border)>=R_out_max，And at any two-centre distance.>=2*R_out_max+M_sep。
-        # To increase the sample volume, use here“No overlap in inner circle”It’s... min_sep，And let the center of the circle be located in the middle of the image.，
-        # Whether the letters label is controlled by the coordinate crop during the rendering phase without imposing additional geometric constraints during the sampling phase。
+        # Sampling uses (row, column) internally. The exported coordinates are reversed.
+
+
         min_sep = 2 * r_in + M_sep  # Just don’t overlap in the inner circle.
         margin = max(r_in + 2, (CHM_SIZE - 1) // 2 - min_sep)
         margin = min(margin, R_out_max + 2)  # Still trying to keep the outer circle from crossing.
@@ -1861,13 +1756,13 @@ def build_l5_3(
             fail["sample_centers_fail"] += 1
             continue
 
-        # Effective meta-quality（0312 Relaxation: Press ROI Levels, not wholes. patch Check, and the threshold is slightly down ~0.95）
+
         valid_frac_rgb_roi = float(params.get("valid_frac_rgb_roi", 0.95))
         valid_frac_chm_roi = float(params.get("valid_frac_chm_roi", 0.95))
         H = W = CHM_SIZE
         roi_ok = True
         for rc in centers.values():
-            # Inside. + Maximum outer circle overlays the area as ROI Scope of statistics
+
             in_mask = circle_mask(H, W, rc, r_in)
             ring_max_mask = ring_mask(H, W, rc, r_in, R_out_max)
             roi_mask = (in_mask | ring_max_mask)
@@ -1884,7 +1779,7 @@ def build_l5_3(
             fail["valid_ratio_fail"] += 1
             continue
 
-        # Calculate each ROI It’s... water_frac_in（Can’t handle it.）
+
         wfrac: Dict[str, float] = {}
         for k, rc in centers.items():
             wf = water_frac_in_circle(rgb, nir, g, valid, rc, r_in, T_ndwi, t_nir)
@@ -1895,12 +1790,12 @@ def build_l5_3(
             fail["water_frac_none"] += 1
             continue
 
-        # There must be a water trap, and the right answer is waterless: at least one must exist at the stage of the construction. trap，And leave the scoring decision to be taken. gt
+
         if max(wfrac.values()) < P_water_trap:
             fail["no_trap"] += 1
             continue
 
-        # Calculate geometry and score (by norm: right after internalisation of the feature sample)）
+
         M_valid = (valid == 1) & np.isfinite(chm_m)
         if int(M_valid.sum()) == 0:
             continue
@@ -1913,10 +1808,10 @@ def build_l5_3(
             in_vals = chm_m[in_m]
             in_mean = float(np.mean(in_vals))
             in_std = float(np.std(in_vals))
-            # inner circle threshold tolerance error: use single threshold T_open（and config Unanimously; within scripts remain as“>t”Proportional）
+
             frac_in_gt_open = float(np.mean(in_vals > T_open))
 
-            # Outer circle: multiple r_out To be mistaken, and yes. ring It’s... mean and >T_shelter Average
+
             ring_means = []
             ring_fracs = []
             for r_out in R_set:
@@ -1943,15 +1838,14 @@ def build_l5_3(
             fail["metrics_invalid"] += 1
             continue
 
-        # Water hardening.：>=P_water_hard Directly unchosen
+
         invalid = {k: (metrics[k]["water_frac_in"] >= P_water_hard) for k in "ABC"}
         if all(invalid[k] for k in "ABC"):
             fail["all_invalid_by_water"] += 1
             continue
-        # The right answer needs to be basically waterless.
-        # （No forced choice first. gt，Followed by best Check up.）
 
-        # The sample is being normalized to [0,1]
+
+        # Normalize each structural feature across the three candidates.
         def norm_feature(name: str) -> Dict[str, float]:
             vals = [metrics[k][name] for k in "ABC"]
             mn, mx = min(vals), max(vals)
@@ -1975,24 +1869,24 @@ def build_l5_3(
             camp_score[k] = float(shelter_reward - open_penalty)
 
         best = max(camp_score.items(), key=lambda kv: kv[1])[0]
-        # The right answer must be waterless.（<=P_water_ok）
+
         if metrics[best]["water_frac_in"] > P_water_ok:
             fail["best_not_water_ok"] += 1
             continue
-        # The water trap must be“Looks open.”：Other open_penalty Small (before ranking) 2）
+        # This legacy sampler ranks water-excluded candidates last for the trap check.
         open_penalties = {
             k: (n_in_mean[k] + n_in_std[k] + n_in_frac[k]) if not invalid[k] else 9999.0 for k in "ABC"
         }
         trap = max(metrics.items(), key=lambda kv: kv[1]["water_frac_in"])[0]
         if metrics[trap]["water_frac_in"] < P_water_trap:
             continue
-        # trap It’s... open_penalty The ranking should be up front.）
+
         ranks = sorted(open_penalties.items(), key=lambda kv: kv[1])
         if trap not in [ranks[0][0], ranks[1][0]]:
             fail["trap_open_rank_fail"] += 1
             continue
 
-        # Stability: in R_set Down best We need to be stable and win.“Recalculation ring Characteristics”Too heavy; read based camp_score It’s... margin Make it look like it.）
+        # Check the aggregate score margin. Excluded candidates have a sentinel score.
         sorted_scores = sorted(camp_score.items(), key=lambda kv: kv[1], reverse=True)
         if len(sorted_scores) < 2:
             continue
@@ -2000,18 +1894,18 @@ def build_l5_3(
         if margin < delta_score:
             fail["margin_fail"] += 1
             continue
-        win_rate_best = 1.0  # Approximate: currently realized camp_score Yes. R_set Average, direct. 1.0
+        win_rate_best = 1.0  # Legacy constant, not a measured win frequency across radii.
         if win_rate_best < P_win:
             continue
 
-        # Colour range: current sample CHM
+        # Use the current sample's height range.
         vmin, vmax = _chm_display_bounds(chm_m)
 
         evidence = {
             "roi": {
                 "r_in": r_in,
                 "r_out_range": [R_out_min, R_out_max],
-                # By [col, row] Record the centre coordinates in sequence, and harmonize with other layers
+                # Despite its name, centers_rc stores [column, row].
                 "centers_rc": {k: [int(v[1]), int(v[0])] for k, v in centers.items()},
             },
             "metrics": {
@@ -2047,10 +1941,10 @@ def build_l5_3(
         if n is not None and n > 0:
             target_per = max(1, n // 3)
             if min(len(by_gt[k]) for k in "ABC") >= target_per:
-                print(f"[L5-3] Sufficient samples were collected (each) ≥{target_per}），End sampling early", flush=True)
+                print(f"[L5-3] Reached the minimum per group ({target_per}), stopping sampling", flush=True)
                 break
 
-    # Balance
+    # Balance the answer positions.
     target_per = max(1, (n or 999999) // 3)
     chosen: List[Dict[str, Any]] = []
     for k in "ABC":
@@ -2071,7 +1965,7 @@ def build_l5_3(
                 "id": f"l5_3_{idx}",
                 "chm_path": base["chm_path"],
                 "naip_path": base["naip_path"],
-                # Recording the use of puzzles RGB/CHM Image Size（H,W）
+
                 "image_size": [int(item["chm"].shape[0]), int(item["chm"].shape[1])],
                 "evidence_gt": ev,
                 "options": base["options"],
@@ -2169,7 +2063,7 @@ def build_l5_3(
                         cmap=cmap_name,
                         chm_preview_roi=chm_preview_roi,
                     )
-            # RGB：256×256 White edge. + Top「RGB」Title area, re-rew ROI Circles and Letters
+
             rgb_only_out = rgb_dir / f"{rec['id']}.png"
             rgb_panel = np.clip(item["rgb"], 0.0, 1.0)
             rgb_panel = rgb_panel[:CHM_SIZE, :CHM_SIZE, :]
@@ -2227,9 +2121,7 @@ def build_l5_3(
         print(f"[L5-3] NOTE: 0 samples collected. fail_reasons={fail}", flush=True)
 
 
-# -----------------------------
 # CLI
-# -----------------------------
 
 
 def _abs_path(p: str) -> Path:
@@ -2237,38 +2129,38 @@ def _abs_path(p: str) -> Path:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="L5 Three missions. GT and preview generated (by L5 Task GT Setting norms.md Subject）")
+    parser = argparse.ArgumentParser(description=__doc__)
     script_dir = Path(__file__).resolve().parent
     default_data = script_dir.parent / "data"
     default_files_csv = script_dir.parent / "docs/metadata/files.csv"
     default_cfg = script_dir.parent / "configs/l5_config.jsonl"
     default_out = default_data / "gt_l5_output"
 
-    parser.add_argument("--data", type=_abs_path, default=default_data, help=f"Data Root Directory (Default)：{default_data}）")
-    parser.add_argument("--files_csv", type=_abs_path, default=default_files_csv, help=f"files.csv Path (Default)：{default_files_csv}）")
-    parser.add_argument("--config", type=_abs_path, default=default_cfg, help=f"configs/l5_config.jsonl Path (Default)：{default_cfg}）")
-    parser.add_argument("--out_root", type=_abs_path, default=default_out, help=f"Output Root Directory (Default)：{default_out}）")
-    parser.add_argument("--n", type=int, default=None, help="Maximum number of samples per task (as many as possible by default)）")
+    parser.add_argument("--data", type=_abs_path, default=default_data, help="Directory containing the source CHM and NAIP chips.")
+    parser.add_argument("--files_csv", type=_abs_path, default=default_files_csv, help="CSV catalogue of source pairs.")
+    parser.add_argument("--config", type=_abs_path, default=default_cfg, help="Path to the L5 parameter file.")
+    parser.add_argument("--out_root", type=_abs_path, default=default_out, help="Destination for reference files and rendered images.")
+    parser.add_argument("--n", type=int, default=None, help="Maximum number of examples per task.")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--no_title", action="store_true", help="Preview map does not show title")
-    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="CHM/Colour Scheme")
-    parser.add_argument("--ablation", action="store_true", help="Enable Seduction Mode (with L1 Alignment）")
+    parser.add_argument("--no_title", action="store_true", help="Omit titles from the rendered previews.")
+    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="Colormap for the rendered height layer.")
+    parser.add_argument("--ablation", action="store_true", help="Render presentation variants using existing reference records.")
     parser.add_argument(
         "--chm_preview_roi",
         action="store_true",
-        help="Preview of CHM Draws up ROI（Default: Only RGB Up draw；L5-1/L5-2 None ROI，This parameter is not working）",
+        help="Select the CHM region shown in the preview.",
     )
-    # L5-1：2D Discrepancies in restraint are optional switches and threshold coverage (for easy screening when sample output is too low)）
+
     parser.add_argument(
         "--l5_1_disable_rgb_ambiguity",
         action="store_true",
-        help="Disable L5-1 It’s... RGB Histogram Similarity Constraint（docs Mark as optional but strongly recommended），For screening/Increasing production。",
+        help="Disable the SGF visual similarity filter.",
     )
     parser.add_argument(
         "--l5_1_S_rgb",
         type=float,
         default=None,
-        help="Overwrite L5-1 It’s... S_rgb Threshold (default reading) configs/l5_config.jsonl）。",
+        help="Override the SGF similarity threshold.",
     )
 
     sub = parser.add_subparsers(dest="task", required=True)
@@ -2294,7 +2186,7 @@ def main() -> None:
     cfg = load_l5_config(cfg_path)
     chips = load_chip_rows(files_csv, data_root, zone=10)
     if not chips:
-        raise SystemExit("Could not get from files.csv Parsing any available samples (please check) data_root And Path Resolution Rules）。")
+        raise SystemExit("Could not get from files.csv Parsing any available samples (please check) data_root And Path Resolution Rules).")
 
     n = args.n
     seed = args.seed
@@ -2345,4 +2237,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

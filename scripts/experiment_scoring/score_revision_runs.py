@@ -33,7 +33,7 @@ def read_jsonl(path):
     records = []
     with path.open(encoding="utf-8-sig") as stream:
         for line in stream:
-            if line.strip() and set(line.strip())=={"="} and path.name.endswith("ALL.jsonl"):
+            if line.strip() and set(line.strip()) == {"="}:
                 break
             if line.strip():
                 records.append(json.loads(line))
@@ -146,7 +146,8 @@ def grade(run):
     for qid,q in qs.items():
         row = records.get(qid)
         if row:
-            assert (row["task"],canon_gt(row["gt"]))==(q["task"],q["gt"]),(file,qid)
+            if (row["task"],canon_gt(row["gt"])) != (q["task"],q["gt"]):
+                raise ValueError(f"Task or reference mismatch for {qid} in {sources}")
         status,answer,correct,reason = assess(row,q)
         result.append(dict(dataset=dataset,model=model,condition=condition,scope=scope,variant=variant,
                            task=q["task"],question_id=qid,gt=q["gt"],answer=answer,correct=int(correct==1),
@@ -222,18 +223,13 @@ def transitions(rows):
             for k,v in sorted(bins.items())]
 
 
-def external_results_report(rows, batches):
-    labels = {"rgb_only":"RGB-only","raw":"Raw","tool_once":"Tool","oracle":"Oracle"}
-    open_names = {"qwen35_9b":"Qwen3.5-9B","qwen35_27b":"Qwen3.5-27B",
-                  "internvl35_8b":"InternVL3.5-8B","internvl35_14b":"InternVL3.5-14B",
-                  "mistral_small_24b":"Mistral Small 24B","gemma3_12b":"Gemma 3 12B",
-                  "remotereasoner":"RemoteReasoner","rsthinker":"RSThinker"}
-    names = {"gemini-3-flash-preview":"Gemini-3-Flash","gpt-5-mini":"GPT-5-mini",
-             **open_names}
-    counts = {(r["model"],r["condition"]):r for r in batches}
+def external_results_report(rows):
     indexed = defaultdict(dict)
     for row in rows:
-        indexed[row["model"],row["condition"]][row["question_id"]] = row
+        records = indexed[row["model"], row["condition"]]
+        if row["question_id"] in records:
+            raise ValueError("Repeated external model, condition and question")
+        records[row["question_id"]] = row
 
     pairs = []
     for (model,condition), current in indexed.items():
@@ -246,62 +242,28 @@ def external_results_report(rows, batches):
                           same_as_raw=same,answer_agreement=same/len(current),
                           correct=sum(r["correct"] for r in current.values())))
     dump_csv(OUT/"external_variant_pairs.csv",pairs)
-
-    score_rows = [f"| {names.get(r['model'],r['model'])} | {labels.get(r['condition'],r['condition'])} | "
-                  f"{r['correct']}/{r['n']} | {r['accuracy']:.1%} | {r['missing_or_failed']} |" for r in batches]
-    conclusions = []
-    open_pairs = [(counts[m,"raw"]["accuracy"],counts[m,"oracle"]["accuracy"])
-                  for m in open_names if (m,"raw") in counts and (m,"oracle") in counts]
-    if open_pairs:
-        n = len(open_pairs)
-        gains = [oracle-raw for raw,oracle in open_pairs]
-        conclusions.append(f"New perimeter measurements are in progress.，{sum(gain>0 for gain in gains)}/{n} It’s an open source model. Oracle above Raw，"
-                           f"margin range is {100*min(gains):+.1f} to {100*max(gains):+.1f} Percentage。")
-    tool_pairs = [(counts[m,"raw"]["accuracy"],counts[m,"tool_once"]["accuracy"],counts[m,"oracle"]["accuracy"])
-                  for m in open_names if all((m,mode) in counts for mode in ("raw","tool_once","oracle"))]
-    if tool_pairs:
-        n = len(tool_pairs)
-        conclusions.append(f"{n} Yes. Tool The result is in the open source model，{sum(tool>raw for raw,tool,_ in tool_pairs)}/{n} One. Tool above Raw，"
-                           f"{sum(oracle>tool for _,tool,oracle in tool_pairs)}/{n} One. Oracle above Tool。")
-    for model in ("gemini-3-flash-preview","gpt-5-mini"):
-        if all((model,mode) in counts for mode in ("raw","tool_once","oracle")):
-            raw,tool,oracle = (counts[model,mode]["accuracy"] for mode in ("raw","tool_once","oracle"))
-            conclusions.append(f"{names[model]} In the new zone. Raw、Tool、Oracle The accuracy rate is the same. "
-                               f"{raw:.1%}、{tool:.1%} and {oracle:.1%}。Oracle Better than Raw "
-                               f"{'High' if oracle>=raw else 'Low'} {100*abs(oracle-raw):.1f} Percentage。")
-    model = "gemini-3-flash-preview"
-    rgb,raw = indexed.get((model,"rgb_only"),{}),indexed.get((model,"raw"),{})
-    matched_rgb = None
-    if rgb and raw and rgb.keys()==raw.keys():
-        applicable = [q for q in rgb if not rgb[q]["task"].startswith("L4-")]
-        matched_rgb = dict(n=len(applicable),rgb_correct=sum(rgb[q]["correct"] for q in applicable),
-                           raw_correct=sum(raw[q]["correct"] for q in applicable))
-        n,b,c = (matched_rgb[k] for k in ("n","rgb_correct","raw_correct"))
-        conclusions.append(f"Gemini It’s... RGB-only Record as in actual operation 126 Question. Exclude need L4 After the topping，"
-                           f"Same {n} On the subject.，RGB-only and Raw You’re right. {b} and {c} Title。")
-    v = [p for p in pairs if p["model"]==model]
-    if v:
-        low,high = min(p["correct"]/p["n"] for p in v),max(p["correct"]/p["n"] for p in v)
-        agree_lo,agree_hi = min(p["answer_agreement"] for p in v),max(p["answer_agreement"] for p in v)
-        conclusions.append(f"Gemini It’s... {len(v)} Accuracy of the representational variant {low:.1%}–{high:.1%}，"
-                           f"And Hara Raw Select the ratio of the same question to the same answer {agree_lo:.1%}–{agree_hi:.1%}。")
-    variant_rows = [f"| {names.get(p['model'],p['model'])} | {p['variant']} | {p['same_as_raw']}/{p['n']} | "
-                    f"{p['answer_agreement']:.1%} |" for p in pairs]
-    (OUT/"Independent exterior_Phased results.md").write_text("\n".join([
-        "# R1-6 Independent external observations", "",
-        "Here are eight open source models and Gemini-3-Flash、GPT-5-mini Record of archiving arrangements made, use of freeze GT Offline Re-scoring。"
-        "Distribution of operational conditions 126 Statistics。"
-        "Gemma 3 12B、RemoteReasoner and RSThinker None Tool Achievements。", "",
-        "## Possible conclusions", "", *["- "+c for c in conclusions],
-        "", "## Accuracy by model and condition", "",
-        "| model | Condition | Correct.／Allocation | Accuracy | Missing or Failed |", "|---|---|---:|---:|---:|", *score_rows,
-        "", "## Show Variations with Raw The rate of consistency of answer to questions", "",
-        "| model | Variable | Same answer.／Allocation | Consistency rate |", "|---|---|---:|---:|", *variant_rows,
-        "", "Unable to pars or missing answers are kept in the total denominator and counted as unresponsive or unconsensual。", "",
-        "[Batch accomplishments](batch_scores.csv) · [Achievements by mission](task_scores.csv) · [A comparison of variants by subject](external_variant_pairs.csv)", "",
-    ]),encoding="utf-8")
-    return dict(conclusions=conclusions,variant_pairs=pairs,matched_rgb=matched_rgb)
-
+    lines = ["# Independent test set", "", "| Model | Condition | Questions | Correct | Accuracy |",
+             "|---|---|---:|---:|---:|"]
+    for (model, condition), records in sorted(indexed.items()):
+        n = len(records)
+        k = sum(r["correct"] for r in records.values())
+        lines.append(f"| {model} | {condition} | {n} | {k} | {k/n:.2%} |")
+    lines += ["", "Missing or invalid answers count as incorrect. See external_variant_pairs.csv for matched choices."]
+    (OUT / "external_results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    matched = []
+    for (model, condition), rgb in indexed.items():
+        if condition != "rgb_only" or (model, "raw") not in indexed:
+            continue
+        raw = indexed[model, "raw"]
+        for scope, levels in (("L1-L3", {"L1", "L2", "L3"}), ("L5", {"L5"})):
+            ids = [k for k, v in raw.items() if v["task"].split("-")[0] in levels]
+            if not ids or any(k not in rgb or rgb[k]["gt"] != raw[k]["gt"] for k in ids):
+                raise ValueError(f"Unmatched RGB-only references for {model}/{scope}")
+            matched.append(dict(model=model, scope=scope, n=len(ids),
+                                rgb_correct=sum(rgb[k]["correct"] for k in ids),
+                                raw_correct=sum(raw[k]["correct"] for k in ids)))
+    dump_csv(OUT / "external_rgb_pairs.csv", matched)
+    return dict(variant_pairs=pairs, matched_rgb=matched)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -328,7 +290,7 @@ def main():
     dump_csv(OUT/"task_scores.csv",tasks)
     dump_csv(OUT/"counterfactual_transitions.csv",paired)
     ext_batches = [r for r in batches if r["dataset"]=="external"]
-    ext_report = external_results_report([r for r in rows if r["dataset"]=="external"],ext_batches) if ext_batches else {}
+    ext_report = external_results_report([r for r in rows if r["dataset"]=="external"]) if ext_batches else {}
     summary = dict(scoring="Explicit final-answer and choice-text matching against the released QA",
                    total=len(rows),batches=len(batches),invalid=sum(r["invalid"] for r in batches),
                    missing_or_failed=sum(r["missing_or_failed"] for r in batches),

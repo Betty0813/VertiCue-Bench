@@ -69,12 +69,18 @@ python eval/evaluate.py --dry-run --num-samples 1
 | CoT | Use the Raw entry point with `--prompt generic_cot` or `--prompt hc_cot` and the model's backend. |
 
 Use a separate `--output` for each condition and counterfactual variant.
-The evaluator writes per-question predictions and scores. [eval/utils.py](../eval/utils.py)
-implements answer extraction, rule-based matching, and the judge fallback.
-The evaluator's default judge model is `o3-mini`. Use
-[merge_eval_results.py](../eval/merge_eval_results.py) for merged outputs.
-Set `JUDGE_BASE_URL` and `JUDGE_API_KEY` when the judge uses a separate
-endpoint.
+The evaluator records predictions and provisional scores. [eval/utils.py](../eval/utils.py)
+implements rule matching and an optional judge fallback. The evaluation entry
+point defaults to o3-mini for judging. Set JUDGE_BASE_URL and JUDGE_API_KEY
+when using a separate endpoint. [merge_eval_results.py](../eval/merge_eval_results.py)
+writes the prediction records to JSONL and the provisional summary to a separate `.summary.txt` file.
+
+For the main comparisons in the paper, use the final scoring and aggregation
+in [statistical_analysis/run.py](../scripts/statistical_analysis/run.py).
+A single-choice response must identify one final option. A ranking requires
+the exact complete order. Ambiguous answers are incorrect. For paired
+comparisons, inspect the matched question count and the final unified_correct
+field in the per-question records.
 
 ### Repeated inference and option order
 
@@ -85,10 +91,29 @@ runs a specified condition through the main evaluator. [report.py](../scripts/re
 summarizes the results. Start the local model service, set `LOCAL_BASE_URL`
 and use `infer.py --help` to list the repeated-run and order-perturbation names.
 
+For the default Qwen3.5-9B run, place the checkpoint under `Open_model/Qwen3.5-9B`.
+Use a complete 1,517-question Raw reference and retain the same model files and evaluation code throughout.
+
+```bash
+python eval/merge_eval_results.py --result_root outputs/raw/Qwen/Qwen3.5-9B --input_dir eval/eval_data/VertiCueBench/raw --output_jsonl outputs/raw/reference.jsonl
+export VERTICUE_REFERENCE_RESULTS="$PWD/outputs/raw/reference.jsonl"
+python scripts/repetition_and_option_order/prepare.py
+for run in run_repeat_1 run_repeat_2 run_shuffle_1 run_shuffle_2; do
+  python scripts/repetition_and_option_order/infer.py "$run"
+done
+python scripts/repetition_and_option_order/report.py
+```
+
+The first permutation covers all 1,337 eligible questions. The second
+covers the 1,056 questions with three or four options. The 281 two-option
+questions have only one possible swap. Compare the selected content after
+undoing the permutation.
+
 ### Programmatic methods
 
 Run the programmatic methods on Linux. The runner uses `fcntl` for file
-locking. Install [the method dependencies](../scripts/programmatic_baselines/requirements.txt)
+locking. Install Bubblewrap (`bwrap`) and use a separate Python environment for
+the programmatic runner. Its NumPy constraint differs from the main environment. Install [the method dependencies](../scripts/programmatic_baselines/requirements.txt)
 and set `SPATIALCLAW_ROOT` to a checkout of [SpatialClaw](https://github.com/NVlabs/SpatialClaw)
 at commit `486b1b9925aea737de7e426fcad9af276cad2e14`. The
 [version record](../scripts/programmatic_baselines/configs/spatialclaw_source.json)
@@ -99,15 +124,28 @@ and a 32,768-token generation limit. The workflow permits one step for SP-CHM
 and five for PGU-Check.
 
 ```bash
+python -m venv .venv-programs
+source .venv-programs/bin/activate
 python -m pip install -r scripts/programmatic_baselines/requirements.txt
 python scripts/programmatic_baselines/run.py --scope smoke --method sp_chm
 python scripts/programmatic_baselines/run.py --scope smoke --method pgu_check
 ```
 
-Select `--scope full` to evaluate the full main QA set. See
-[common.json](../scripts/programmatic_baselines/configs/common.json) for
-the shared settings and [report.py](../scripts/programmatic_baselines/report.py)
-for method summaries.
+Use --scope full for both methods to evaluate all 1,517 questions across the 17 tasks.
+The shared settings are in [common.json](../scripts/programmatic_baselines/configs/common.json).
+For [report.py](../scripts/programmatic_baselines/report.py), first run the statistical
+analysis below with the matching Qwen3.5-9B Raw and Tool predictions. The Tool run
+must use the task-specific single-call protocol and identify it as tool_once_task_geometry.
+Run the following from the repository root. Incomplete runs produce completion counts only.
+
+~~~bash
+python scripts/programmatic_baselines/run.py --scope full --method sp_chm
+python scripts/programmatic_baselines/run.py --scope full --method pgu_check
+python scripts/programmatic_baselines/report.py --reference-dir outputs/statistical_analysis/main_comparison
+~~~
+
+If AE4_RUN_ID was set, also pass --run-root outputs/programmatic_baselines/full/RUN_ID
+with the actual run identifier. Report the item_micro values for comparison with Table 13.
 
 ## Statistical Analysis
 
@@ -118,6 +156,14 @@ directory generated by the evaluator or a merged JSONL file. Set
 `runs[].model` and `families[].models` to the same analysis label. The
 `groups` list selects level and overall comparisons (`main`) and
 individual tasks (`leaf`).
+
+
+The example tests one model. To reproduce the Holm adjustments in Table 10,
+supply all relevant prediction runs and list every comparable model in each
+comparison family. Include eight models for Tool vs Raw and Oracle vs Tool,
+and eleven for Oracle vs Raw. The main family for each comparison contains
+L1 through L5, L1–L4 combined and Overall, yielding 56, 56 and 77 tests.
+Leaf-task tests are adjusted separately. The reported difference is b minus a.
 
 ```bash
 mkdir -p outputs/statistical_analysis
@@ -130,8 +176,108 @@ This writes `aggregate_metrics.csv`, `task_metrics.csv` and
 `paired_comparisons.csv` under `outputs/statistical_analysis/main_comparison/`.
 Use a distinct version name for a separate analysis.
 
-- [eval/statics_select.py](../eval/statics_select.py) summarizes accuracy from the per-model result directory.
-- [statistical_analysis/run.py](../scripts/statistical_analysis/run.py) aggregates Accuracy and CAA. Its run configuration supplies `runs`, `tool`, comparison `families`, `seed`, and `bootstrap_draws`. Each run points to scores from its model and condition. Set `--config`, `--version`, and `--stage` when invoking the script.
-- [statistical_analysis/core.py](../scripts/statistical_analysis/core.py) contains Wilson intervals, paired scene-cluster bootstrap, McNemar's test, and Holm adjustment. Pooled CAA uses `(number correct - sum of chance probabilities) / (N - sum of chance probabilities)`. The chance term follows the legal answer set for each item.
-- [statistical_analysis/audits.py](../scripts/statistical_analysis/audits.py) joins QA to GT, pairs presentation variants and L1 counterfactual versions, and identifies shared source scenes. [experiment_scoring/score_revision_runs.py](../scripts/experiment_scoring/score_revision_runs.py) summarizes external, counterfactual, and weak-prompt runs. Use its `--runs-config` with a JSON object containing a `runs` list. Each entry supplies `dataset` (`external`, `counterfactual`, or `weak`), `model`, `condition`, and a `predictions` list of merged JSONL files. For counterfactuals also supply `level` (`L1` or `L5`) and `variant`.
-- [regional_analysis/run.py](../scripts/regional_analysis/run.py) and [land_cover_accuracy_by_model.py](../scripts/land_cover_grouping/land_cover_accuracy_by_model.py) group outcomes by source metadata. [l5_error_analysis/audit.py](../scripts/l5_error_analysis/audit.py) calculates error decomposition, candidate-opportunity adjustment, and geometric deviation using [reviewed L5 candidates](metadata/reviewed_l5_candidates.csv). Pass `--runs-config` for model result directories and `--output` for the analysis directory.
+### Coverage and paired comparisons
+
+Use one run per model and condition. The model label joins a run to a
+comparison family. Set `protocol` to `tool_once_task_geometry` only for
+the single-query Tool setting. A merged result must retain question ID,
+task, reference and the original response in `prediction` or `raw`.
+The [merger](../eval/merge_eval_results.py) also saves tool calls and
+execution errors. Its online scores are provisional.
+
+The [offline scorer](../scripts/statistical_analysis/run.py) counts an
+ambiguous answer as incorrect. A missing record, an infrastructure failure
+or an empty response without a confirmed submission is excluded from the
+scored count. If a completed submission has no final answer, list its ID
+in that run's `empty_as_wrong` array after checking the record. In the
+reported Qwen3.5-27B Tool run, this applied to `l3_3_82`. Check the actual
+status in new runs. Inspect `n_expected`, `n`, `n_excluded` and the matched
+pair counts before comparing results.
+
+For Tables 10 and C.1, use `Overall` and `item_micro` in the aggregate
+metrics. The `normalized` column is CAA. Paired differences use the
+common scored questions and are reported as fractions. Multiply accuracy
+differences by 100 for percentage points. The [statistical functions](../scripts/statistical_analysis/core.py)
+group questions linked by shared source CHM chips into 783 clusters,
+resample clusters together and retain the task weights. With seed
+`20261122`, 9,530 of 10,000 draws cover all 17 tasks for the complete set.
+The paired tests use two-sided McNemar tests and Holm adjustment within
+each configured family.
+
+### L5 error analysis
+
+For Figure 11 and Table 9, save a manifest such as the following in
+`outputs/l5_runs.json`. Add the other Raw model runs for a full comparison.
+Each path contains per-task folders with one JSON record per prediction.
+
+```json
+{"runs": [{"model": "Qwen3.5-9B", "condition": "Raw", "path": "outputs/raw/Qwen/Qwen3.5-9B"}]}
+```
+
+```bash
+python scripts/l5_error_analysis/audit.py --runs-config outputs/l5_runs.json --output outputs/l5_analysis
+```
+
+`outcome_counts.csv` uses all 271 L5 questions per model. An invalid or
+missing answer counts as Both Wrong. The opportunity adjustment in
+`candidate_opportunity.csv` uses only uniquely identified final choices
+and a uniform draw over all options for each question. Multiply the
+adjusted gap and interval limits by 100 for percentage points.
+`geometric_deviation.csv` excludes reference choices when grouping
+verified geometric violations. Lower means strictly below the subtask
+median. Higher includes the median. The L5 rows average the subtask
+observed-to-expected ratios with weights proportional to the number of
+analyzed questions.
+
+### Regional comparisons
+
+```bash
+python scripts/regional_analysis/run.py --reference-dir outputs/statistical_analysis/main_comparison --version main_regions
+```
+
+The [regional analysis](../scripts/regional_analysis/run.py) checks the
+question IDs, targets, scene groups and score totals. See
+`outputs/regional_analysis/main_regions/regional_medians.csv` for the
+Table 14 summaries. Each group uses the same set of models with Raw, Tool
+and Oracle estimates for every group. The paper uses eight such models.
+The report lists the models actually present. For the alternative
+weighting, compare the Overall `estimate` and `equal` fields in
+`micro_vs_equal_land_cover.csv`.
+
+### Presentation, external and counterfactual comparisons
+
+For Table 8, use `eval/eval_data/Variant_Robustness` for **every** run,
+including the canonical baseline. Use `previews` for Canonical, the same
+field with `--image-first` for image-first, and `multi_image` for Separate
+(RGB first, then CHM). The colormap fields are `viridis`, `gray` and
+`turbo`. Use `legend2` for the missing colorbar and `legend3_1` for the
+incorrect colorbar. The [mapping](metadata/presentation_pairs.csv) links
+487 variant IDs to the main references. All answers match, but the wording
+differs for 442 pairs. Keep the variant question fixed across layouts.
+
+For these comparisons, use the statistical configuration above with
+condition names `Canonical`, `image_first`, `Separate`, `viridis`, `gray`,
+`turbo`, `legend2` and `legend3_1`. Specify each run's own output path.
+Use `"families": []` for condition summaries alone.
+
+For the independent test and counterfactual experiments, use the
+[experiment scorer](../scripts/experiment_scoring/score_revision_runs.py).
+Example manifest for `outputs/other_runs.json` after merging predictions:
+
+```json
+{"runs": [{"dataset": "external", "condition": "raw", "model": "Qwen3.5-9B", "predictions": ["outputs/external/raw.jsonl"]}]}
+```
+
+```bash
+python scripts/experiment_scoring/score_revision_runs.py --runs-config outputs/other_runs.json
+```
+
+For Figure 13, use paired `raw` and `rgb_only` runs of each model.
+`external_rgb_pairs.csv` reports correct counts for the same L1–L3 and L5
+questions. For Table 17 use conditions such as `variants/separate` with
+the corresponding input folder in `eval/eval_data/external/conditions/`.
+
+For counterfactual transitions, use `"dataset": "counterfactual"`, level
+`L1` or `L5` and condition `raw` or `oracle`. Supply separate runs with
+`variant` set to `baseline`, `flip` and `placebo` for the same model.
+This scorer keeps the entire specified question set in the denominator.

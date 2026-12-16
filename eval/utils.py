@@ -1,8 +1,4 @@
-'''
-and utils_tool_once.py The difference is, this script is increasing.GPT-5 Parameter compatibility of the initial model, not sent temperature and presence_penalty Two parameters to avoid the error of the interface because it does not support the parameters
-
-'''
-import argparse
+"""Shared image loading, model adapters, provisional scoring and result export."""
 import json
 import os
 import re
@@ -12,12 +8,12 @@ import base64
 try:
     from openai import OpenAI
 except ImportError:
-    raise ImportError("run_inference Yes. openai Coop, please. pip install openai")
+    raise ImportError("Install the openai package to run inference.")
 from tool_schema import _infer_task_from_qid, _subimage_enum_for_task, _coord_size_for_task
 
-# Import CHM Tool Functions (Multicycles) tool-calling Use）
+
 _CHM_ABS_PATH_PATCHED = False
-# GT jsonl Always <repo>/chm/...，Actual data may be <repo>/data/chm/...；Available environment variables or set_chm_path_resolve_options Close。
+
 _CHM_RESOLVE_USE_DATA_PREFIX: bool = os.environ.get(
     "WILDBENCH_CHM_NO_DATA_PREFIX", ""
 ).strip() not in ("1", "true", "True", "yes")
@@ -31,14 +27,7 @@ def set_chm_path_resolve_options(
     use_data_chm_prefix: Optional[bool] = None,
     use_unique_tif_in_dir: Optional[bool] = None,
 ) -> None:
-    """
-    Configure chm_tool Internal _abs_path parsing policy (in import) chm_tool Later. monkey-patch Entry into force）。
 
-    - use_data_chm_prefix: Try to put the path in when the resolution results do not exist ``/chm/`` For ``/data/chm/``
-      （And inside the warehouse. ``data/chm/...`` The layout is identical.）。
-    - use_unique_tif_in_dir: If the target file does not exist and only one is under the directory ``.tif``，Use this file
-      （Mitigation jsonl The file name in the file is not in line with the disk and is not in line file）。
-    """
     global _CHM_RESOLVE_USE_DATA_PREFIX, _CHM_RESOLVE_UNIQUE_TIF_IN_DIR
     if use_data_chm_prefix is not None:
         _CHM_RESOLVE_USE_DATA_PREFIX = use_data_chm_prefix
@@ -47,7 +36,7 @@ def set_chm_path_resolve_options(
 
 
 def _chm_path_with_data_prefix(abs_path: str) -> str:
-    """``.../chm/REL`` -> ``.../data/chm/REL``；Contained ``.../data/chm/...`` No change。"""
+
     sep = os.sep
     if f"{sep}data{sep}chm{sep}" in abs_path:
         return abs_path
@@ -130,16 +119,14 @@ except ImportError as e:
     print(f"Warning: chm_tool.py not found. Tool-calling will not execute actual tools. {e}")
     _TOOL_FUNCTIONS = {}
 
-# ──────────────────────────────────────────────
-# QA And the picture is loaded (with mcot_eval It’s... image_field / We agreed on the road.）
-# ──────────────────────────────────────────────
+
 def _eval_repo_root() -> str:
-    """eval/utils_tool_once_unified.py -> wildbench Repository Root Directory。"""
+
     return os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def resolve_eval_path(path: str) -> str:
-    """Relative path by warehouse root (with build_wildbench_qa / mcot_eval Unanimously.）。"""
+    """Resolve a released asset path against the evaluation roots."""
     if not path or not isinstance(path, str):
         return path
     p = path.strip()
@@ -151,11 +138,7 @@ def resolve_eval_path(path: str) -> str:
 def _relative_image_paths_for_record(
     record: Dict[str, Any], image_field: str
 ) -> Optional[List[Tuple[str, str]]]:
-    """
-    Back [(Logical Keys, jsonl Inner Relative Path), ...]；Returns if missing or invalid field None。
-    Logical Key: Single Chart As image_field；multi_image Yes. rgb / chm；
-    rgb_only / rgb_only From multi_image Only take rgb（and remotereasoner_eval.load_qa Unanimously.）。
-    """
+
     if image_field == "multi_image":
         mi = record.get("multi_image")
         if not isinstance(mi, dict):
@@ -190,34 +173,7 @@ def load_qa_with_images(
     skip_missing: bool = True,
     read_bytes: bool = True,
 ) -> Dict[str, Any]:
-    """
-    Read QA jsonl，Press image_field Parsing the image path and (optional) reading binary and wrapping it into one dict。
-
-    Parameters:
-        qa_jsonl: QA File Path (one per row) JSON，and mcot_eval --input Same）。
-        image_field: images , and then click the key (e.g., previews、rgb）；or \"multi_image\" Organisation rgb+chm Two.；
-            \"rgb_only\" / \"rgb_only\" From record.multi_image Load Only rgb（No need. chm）。
-        num_samples: Before cutting N Article (in) per-task After the current）。
-        num_samples_per_task: Each task Maximum number of articles retained。
-        skip_missing: Whether to skip the article when missing or the reader fails; False Keep entry and write load_errors。
-        read_bytes: False Fill Only image_paths，Do not read files（images Free dict）。
-
-    Back:
-        {
-            \"qa_path\": str,
-            \"image_field\": str,
-            \"items\": [
-                {
-                    \"question_id\", \"task\", \"question\", \"gt\",
-                    \"record\": Original Line dict,
-                    \"image_paths\": { Logical Keys -> Absolute Path },
-                    \"images\": { Logical Keys -> bytes }  # read_bytes time is the content, otherwise {},
-                    \"load_errors\": None | { Logical Keys -> Error description },
-                },
-                ...
-            ],
-        }
-    """
+    """Read question records and resolve the requested image field."""
     with open(qa_jsonl, "r", encoding="utf-8") as f:
         records = [json.loads(line) for line in f if line.strip()]
 
@@ -289,10 +245,7 @@ def load_qa_with_images(
     }
 
 def get_jsonl_paths(input_path):
-    """
-    Read all of them if input is a folder jsonl，Address Makes a List；
-    If it was one jsonl File path directly exports its list。
-    """
+
     import os
 
     if os.path.isdir(input_path):
@@ -316,11 +269,7 @@ def read_and_show_item(
     *,
     read_bytes: bool = True,
 ) -> Dict[str, Any]:
-    """
-    Show one. packed item。Two uses.：
-    1) Pass. (qa_jsonl, image_field, index)：Read the first from the file index Bar and show；
-    2) Pass. (item_dict)：Show loaded loads directly item（Like load_qa_with_images Back items[i]）。
-    """
+    """Display one question with the selected image representation."""
     if isinstance(qa_jsonl_or_item, dict):
         item = qa_jsonl_or_item
     else:
@@ -336,7 +285,7 @@ def read_and_show_item(
 
 
 def _show_item(item: Dict[str, Any]) -> Dict[str, Any]:
-    """Internal: for loaded item Execute demo logic。"""
+
     qid = item.get("question_id", "?")
     task = item.get("task", "?")
     question = item.get("question", "")
@@ -367,15 +316,7 @@ def build_user_prompt(
     *,
     image_first: bool = False,
 ) -> List[Dict[str, Any]]:
-    """
-    Build the user content for LLM input (OpenAI-style content blocks).
-    Enter pictures and question，The answer must be out in <answer> </answer> Tabing。
-    Compatibility image_paths Format：
-      - dict Single Chart：{'previews': path} → 1 One. image_url
-      - dict Multifigures：{'rgb': path, 'chm': path} → 2 One. image_url
-      - list：[path1, path2, ...] → Multiple image_url
-    image_first：True Time and RemoteReasoner Unanimously, first image back; default first text back。
-    """
+    """Assemble the text and image blocks in presentation order."""
     paths_or_dict = item.get("image_paths") or {}
     if isinstance(paths_or_dict, list):
         image_paths = [str(p) for p in paths_or_dict if p]
@@ -424,15 +365,7 @@ def build_user_prompt_close(
     *,
     image_first: bool = False,
 ) -> List[Dict[str, Any]]:
-    """
-    Build the user content for LLM input (OpenAI-style content blocks).
-    Enter pictures and question，The answer must be out in <answer> </answer> Tabing。
-    Compatibility image_paths Format：
-      - dict Single Chart：{'previews': path} → 1 One. image_url
-      - dict Multifigures：{'rgb': path, 'chm': path} → 2 One. image_url
-      - list：[path1, path2, ...] → Multiple image_url
-    image_first：True Time and RemoteReasoner Unanimously, first image back; default first text back。
-    """
+    """Assemble API input blocks in presentation order."""
     paths_or_dict = item.get("image_paths") or {}
     if isinstance(paths_or_dict, list):
         image_paths = [str(p) for p in paths_or_dict if p]
@@ -456,75 +389,37 @@ def build_user_prompt_close(
         return image_blocks + [text_block]
     return [text_block] + image_blocks
 
-def _mime_for_image_path(path: str) -> str:
-    low = (path or "").lower()
-    if low.endswith((".jpg", ".jpeg")):
-        return "image/jpeg"
-    if low.endswith(".webp"):
-        return "image/webp"
-    if low.endswith(".gif"):
-        return "image/gif"
-    return "image/png"
-
-def image_to_data_url(path: str) -> str:
-    path = resolve_eval_path(path)
-    if not path or not os.path.exists(path):
-        return ""
-    with open(path, "rb") as f:
-        encoded = base64.b64encode(f.read()).decode("utf-8")
-    mime = _mime_for_image_path(path)
-    return f"data:{mime};base64,{encoded}"
-# ──────────────────────────────────────────────
-# Answer Match
-# ──────────────────────────────────────────────
 
 def _normalize_answer(text: str) -> str:
-    """
-    Unifiedly normalized answer string: go to space, resize, remove redundant markers。
-    Sorting (coma separated) with comma, with only the unicoded items。
-    """
+
     text = text.strip().upper()
-    # Remove the tail quote./Period/Interference character with semicolons
+    # Strip trailing punctuation.
     text = text.strip("\"'.,;。，；")
-    # Compress internal redundant spaces
+    # Normalize whitespace.
     text = re.sub(r"\s+", " ", text)
     return text
 
 
 def match_answer(gt: str, pred: Optional[str]) -> bool:
-    """
-    To judge the answer to the forecast. pred Whether or not to the standard answer gt Match。
-
-    Supported captions (auto-identify, without requiring explicit designation)）：
-      - Single / Multiple：  gt="A"  or gt="A,B"
-      - The question of judgment.：       gt="T" or gt="F"（And compatible. True/False/Yes/No）
-      - Sorting Questions：       gt="C,A,D,B"（Order sensitive, comma separated.）
-
-    Matching Policy：
-      1. Normalize (despaces, capital, decouples)）
-      2. If gt Comma (sort)/Multiple），Compare when breaking down the list; otherwise, you can directly compare the string
-      3. Allow pred Include redundant prefixes/Postfix (e.g., "The answer is A"），But only if... gt It’s a single. token When extracting
-
-    Back True / False。
-    """
+    """Compare a response with the reference using the online matching rules."""
     if pred is None:
         return False
 
     gt_norm = _normalize_answer(str(gt))
     pred_norm = _normalize_answer(str(pred))
 
-    # ── Comma separable (sort) / Multiple）──
+
     if "," in gt_norm:
         gt_items = [x.strip() for x in gt_norm.split(",")]
         pred_items = [x.strip() for x in pred_norm.split(",")]
         return gt_items == pred_items
 
-    # ── Single token answer ──
-    # Direct equal
+
+    # Check exact matches first.
     if gt_norm == pred_norm:
         return True
 
-    # Adjudication
+    # Binary judgments.
     true_aliases = {"T"}
     false_aliases = {"F"}
     if gt_norm in true_aliases and pred_norm in true_aliases:
@@ -560,24 +455,7 @@ def judge_answer(
     judge_model: str = "gpt-4o-mini",
     temperature: float = 0.0,
 ) -> bool:
-    """
-    Use judge_model To judge whether the model’s original output is correct。
 
-    Just... parse_answer_from_output(raw) Yes. None（I can’t parse <answer> Label）
-    or match_answer Back False（Called as double insurance when parsing rules failed)。
-
-    Parameters:
-        question:     Title Text。
-        gt:           Standard answer string。
-        raw:          Original complete output of the model。
-        judge_client: OpenAI Compatibility client（Like aihubmix / openai）。
-        judge_model:  Name of the judge model used。
-        temperature:  Sample temperature, default 0.0 To ensure stability.。
-
-    Back:
-        True It means the judgment is correct.，False It means you’re wrong.。
-        You throw it up when you call the anomaly, and you swallow it.。
-    """
     prompt = _JUDGE_USER_TMPL.format(question=question, gt=gt, raw=raw)
     resp = judge_client.chat.completions.create(
         model=judge_model,
@@ -600,23 +478,7 @@ def evaluate_answer(
     judge_client: Optional[Any] = None,
     judge_model: str = "gpt-4o-mini",
 ) -> Dict[str, Any]:
-    """
-    Double insurance assessment: match rules first, use them when failure judge_model - I’m not going to do it.。
-
-    Parameters:
-        item:         load_qa_with_images Returned Single item（Ham question / gt）。
-        raw:          Model raw output string。
-        judge_client: judge It’s for. OpenAI Compatibility client；Yes. None Time Skip judge - I’m not going to do it.。
-        judge_model:  judge Model Name。
-
-    Back:
-        {
-            "correct": bool,          # Is it ultimately correct?
-            "method": str,            # "rule" | "judge" | "judge_error" | "no_judge_client" | "wrong"
-            "parsed_answer": str|None,# The answer to the rule
-        }
-        method="judge_error" Organisation judge Call Out Out of the O.R.，correct At this time None。
-    """
+    """Compute a provisional score with optional judge fallback. Use offline scoring for the main analysis."""
     gt = str(item.get("gt", ""))
     question = str(item.get("question", ""))
 
@@ -626,7 +488,7 @@ def evaluate_answer(
     if rule_match:
         return {"correct": True, "method": "rule", "parsed_answer": parsed}
 
-    # Rule matching failed → Try judge - I’m not going to do it.
+    # Rule matching failed. Use the judge if a client is available.
     if judge_client is None:
         return {"correct": False, "method": "no_judge_client", "parsed_answer": parsed}
 
@@ -649,16 +511,8 @@ def evaluate_answer(
     }
 
 
-# ──────────────────────────────────────────────
-# Logic
-# ──────────────────────────────────────────────
-
 def parse_answer_from_output(text: str) -> Optional[str]:
-    """
-    Parsing from model output <answer>...</answer> Contents in Tab。
-    Compatible labels or spaces in content, such as <answer >、< answer>、Space before and after content, etc.。
-    Returns if not found None。
-    """
+    """Extract an answer from the model response for the online evaluator."""
     if not text or not isinstance(text, str):
         return None
     m = re.search(r"<answer\s*>([\s\S]*?)</answer\s*>", text.strip())
@@ -674,7 +528,7 @@ _FINAL_ANSWER_AFTER_TOOLS_PROMPT = (
 def _first_text_in_user_content_blocks(
     content: List[Dict[str, Any]], types: Tuple[str, ...]
 ) -> str:
-    """For logs: from user content first text block in a block (compatible) image_first The first block is a diagram）。"""
+
     for b in content:
         if isinstance(b, dict) and b.get("type") in types:
             return str(b.get("text") or "")
@@ -694,27 +548,7 @@ def run_inference(
     image_first: bool = False,
     max_tokens: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """
-    For individual item Conduct VLM Logic, support multi-figure input。
-
-    Parameters:
-        item: load_qa_with_images Back items[i]，Required question、image_paths Wait.。
-        client: OpenAI Compatible chat client；If None Use default local vLLM。
-        model: Model Name。
-        system_prompt: System Hints；None Use default when。
-        temperature: Sample temperature。
-        stream: If True，& Current Print Model stdout。
-        image_first: True Hour user Text is first chart (and RemoteReasoner Unanimously.）。
-        max_tokens: Maximum output of single model responses token Count；None Indicates that the serviceend default value is used。
-
-    Back:
-        {
-            "question_id": str,
-            "raw": str,           # Model Original Output
-            "parsed_answer": str | None,  # From <answer> Parsed answer
-            "usage": dict | None,  # tokens Usage
-        }
-    """
+    """Run the configured model and record its response."""
 
     if client is None:
         client = OpenAI(api_key="YOUR_API_KEY", base_url="https://your-api-endpoint.example/v1")
@@ -738,8 +572,7 @@ def run_inference(
         tools = _build_tools_for_record(item)
     else:
         tools = None
-    # print("sys_prompt:", sys_prompt)
-    # print("user_text:", _first_text_in_user_content_blocks(content, ("text",)))
+
 
     raw = ""
     usage: Optional[Dict[str, Any]] = None
@@ -759,7 +592,7 @@ def run_inference(
     forced_question_id = item.get("question_id")
 
     if use_tools:
-        # If the loop is「None tool_calls」Advance break，then tools_finished_early=True；Or we’ll have to exhaust it for the wheel.。
+
         tools_finished_early = False
         for _ in range(1):
             resp = client.chat.completions.create(
@@ -810,7 +643,7 @@ def run_inference(
                 )
 
         if not tools_finished_early:
-            # After the tool rotation is exhausted, the disabled tool requests a final summary once more, avoiding returning empty assistant/tool_call。
+
             messages.append({"role": "user", "content": _FINAL_ANSWER_AFTER_TOOLS_PROMPT})
             resp = client.chat.completions.create(
                 model=model,
@@ -853,7 +686,7 @@ def _responses_item_type(item: Any) -> Optional[str]:
 
 
 def _responses_parse_function_call(fc: Any) -> Tuple[str, str, Dict[str, Any]]:
-    """From Responses API It’s... function_call Project Resolution name、call_id、arguments。"""
+
     if isinstance(fc, dict):
         name = str(fc.get("name") or "")
         call_id = str(fc.get("call_id") or "")
@@ -877,26 +710,7 @@ def run_inference_close(
     use_oracle: bool = False,
     image_first: bool = False,
 ) -> Dict[str, Any]:
-    """
-    For individual item Conduct VLM Logic, support multi-figure input。
-
-    Parameters:
-        item: load_qa_with_images Back items[i]，Required question、image_paths Wait.。
-        client: OpenAI Compatible chat client；If None Use default local vLLM。
-        model: Model Name。
-        system_prompt: System Hints；None Use default when。
-        temperature: Sample temperature。
-        stream: If True，& Current Print Model stdout。
-        image_first: True Hour user Text is first chart (and RemoteReasoner Unanimously.）。
-
-    Back:
-        {
-            "question_id": str,
-            "raw": str,           # Model Original Output
-            "parsed_answer": str | None,  # From <answer> Parsed answer
-            "usage": dict | None,  # tokens Usage
-        }
-    """
+    """Run the configured API model and collect its response."""
 
     if client is None:
         client = OpenAI(api_key="YOUR_API_KEY", base_url="https://your-api-endpoint.example/v1")
@@ -911,15 +725,12 @@ def run_inference_close(
 
     user_content = build_user_prompt_close(item, use_oracle, image_first=image_first)
 
-    # print("sys_prompt:", sys_prompt)
-    # print("user_content:", _first_text_in_user_content_blocks(user_content, ("input_text", "text")),)
 
     if use_tools:
         tools = _build_tools_for_record(item)
     else:
         tools = None
-    # print("sys_prompt:", sys_prompt)
-    # print("user_text:", content[0]["text"])
+
 
     raw = ""
     usage: Optional[Dict[str, Any]] = None
@@ -1010,29 +821,14 @@ def run_inference_close(
         "tool_calls": tool_calls_log,
         "usage": usage,
     }
-# ──────────────────────────────────────────────
-# Save result
-# ──────────────────────────────────────────────
+
 
 def save_result(
     result: Dict[str, Any],
     score: Dict[str, Any],
     output_dir: str,
 ) -> str:
-    """
-    Saves the single reasoning and rating as JSON Documentation。
-
-    Contents structure：
-        <output_dir>/<task>/<question_id>.json
-
-    Parameters:
-        result:     run_inference return value, to contain question_id、task Paragraph。
-        score:      evaluate_answer return value, including correct、method、parsed_answer。
-        output_dir: Root Output Directory。
-
-    Back:
-        Absolute path to save files。
-    """
+    """Write a per-question response and its provisional score."""
     question_id = str(result.get("question_id") or "unknown")
     task = str(result.get("task") or "unknown")
 
@@ -1048,16 +844,8 @@ def save_result(
     return save_path
 
 
-# ──────────────────────────────────────────────
-# Tools
-# ──────────────────────────────────────────────
-
 def _build_tools_for_record(record: Dict[str, Any]) -> list[Dict[str, Any]]:
-    """
-    Based on current sample question_id and image_size/roi_size Dynamic Structure tools schema：
-    - subimage_key It’s... enum Switch to Task Type
-    - col/row/c0/r0/c1/r1 It’s... description , and write the upper boundary of the coordinates (e.g., <256）
-    """
+    """Expose the measurement schema selected for this question."""
     qid = record.get("question_id") or record.get("id") or ""
     task_id = _infer_task_from_qid(qid)
     enum_values = _subimage_enum_for_task(task_id)
@@ -1099,7 +887,7 @@ def _build_tools_for_record(record: Dict[str, Any]) -> list[Dict[str, Any]]:
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        # question_id Automatically injected by evaluation script，schema No more exposure.
+
                         "subimage_key": subimage_prop,
                         "col": {
                             "type": "number",
@@ -1178,7 +966,7 @@ def _build_tools_for_record(record: Dict[str, Any]) -> list[Dict[str, Any]]:
         },
     ]
 
-    # One theme returns only one type of tool
+    # Expose only the measurement geometry specified for this task.
     if task_id.startswith("l1_"):
         return [tools[0]]
     if task_id.startswith("l5_3_"):

@@ -1,23 +1,4 @@
-"""
-WildBench Evaluation: Local loading RemoteReasoner（ms-swift PtEngine + Qwen2.5-VL），Data from eval_data/VertiCueBench/raw。
-
-System prompt and native_remotereasoner.py Medium system_prompt Fields are identical；messages Yes. system + user（and OpenAI Version evaluate.py Consistency in structure）。
-user It’s... content Press RemoteReasoner / swift Multi-modular list construction: first text (topics only)），Post-image (with utils.build_user_prompt Same order.）。
-
-Assessment logic versus native_remotereasoner.py Same：utils.evaluate_answer（Rule Match + judge - I’m not going to do it.）。
-
-Logical alignment RemoteReasoner.RemoteReasoner：BaseArguments.from_pretrained + PtEngine.from_model_template，
-RequestConfig and RemoteReasoner.py / infer.py Unanimous, only visible settings temperature=0（Evaluation requirements）。
-To speed up the evaluation start, the script is loaded only LLM（Do Not Initialize SAM）。
-
-Example: Small sample validation）：
-    conda activate remotereasoner
-    cd WildBench/eval
-    python native_remotereasoner.py --input eval_data/VertiCueBench/raw --num_samples 2 --workers 1 --output eval_results_remotereasoner
-
-Shortcomings (multigrams) / Priority reduction in high resolution --max_pixels，For example...：
-    python native_remotereasoner.py --input ... --max_pixels 262144 --max_tokens 128
-"""
+"""Evaluate RemoteReasoner through its native local interface."""
 
 from __future__ import annotations
 
@@ -29,11 +10,11 @@ import sys
 import threading
 from typing import Any, Dict, List, Optional
 
-# Mitigation PyTorch Disk visible (default opened without setting, to avoid a failure of a large continuous storage application）
+
 if not os.environ.get("PYTORCH_CUDA_ALLOC_CONF"):
     os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
-# From eval/utils.py Import, avoid with RemoteReasoner/utils Blank Conflict。
+
 _EVAL_UTILS_PATH = os.path.join(os.path.dirname(__file__), "utils.py")
 _EVAL_UTILS_SPEC = importlib.util.spec_from_file_location("wildbench_eval_utils", _EVAL_UTILS_PATH)
 if _EVAL_UTILS_SPEC is None or _EVAL_UTILS_SPEC.loader is None:
@@ -48,7 +29,6 @@ load_qa_with_images = _EVAL_UTILS.load_qa_with_images
 save_result = _EVAL_UTILS.save_result
 
 
-# Will RemoteReasoner Add repository root directory path，♪ To import swift（Consistent with project mode of operation）
 def _remote_reasoner_repo_root() -> str:
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "RemoteReasoner"))
 
@@ -57,9 +37,7 @@ _RR_ROOT = _remote_reasoner_repo_root()
 if _RR_ROOT not in sys.path:
     sys.path.insert(0, _RR_ROOT)
 
-# ──────────────────────────────────────────────
-# System prompt：and native_remotereasoner.py Exactly.
-# ──────────────────────────────────────────────
+
 SYSTEM_PROMPT = """You are an expert in the field of remote sensing.
 
 Please output your answer inside <answer> and </answer> tags. For example: 
@@ -97,10 +75,7 @@ def build_remotereasoner_user_content_oracle(
     use_oracle: bool = False,
     image_first: bool = False,
 ) -> List[Dict[str, Any]]:
-    """
-    and utils.build_user_prompt / evaluate.py Alignment：
-    use_oracle=True Time oracle Text Overlayed question After。
-    """
+    """Format the question, image and supplied measurements for RemoteReasoner."""
     q = item.get("question") or ""
     if use_oracle:
         q = q + "\n" + (item.get("oracle") or "")
@@ -160,13 +135,13 @@ def init_remotereasoner_engine(
     *,
     max_pixels: Optional[int] = None,
 ):
-    """and RemoteReasoner._init_llm Unanimous: Load only PtEngine，Unloaded SAM。"""
+    """Initialize the local RemoteReasoner checkpoint."""
     from swift.llm import BaseArguments, PtEngine, safe_snapshot_download
 
     resolved = safe_snapshot_download(model_path)
     args_info = BaseArguments.from_pretrained(resolved)
     args_info.device_map = device
-    # Visual token The memory is mainly from image resolution.；max_tokens It only affects the generation stage, yes. OOM Limited help
+
     if max_pixels is not None and max_pixels > 0:
         args_info.max_pixels = max_pixels
     model, processor = args_info.get_model_processor()
@@ -184,7 +159,7 @@ def run_remotereasoner_inference(
     use_oracle: bool = False,
     image_first: bool = False,
 ) -> Dict[str, Any]:
-    """single-line reasoning;returning fields with utils.run_inference Compatibility。"""
+    """Generate an answer using the native RemoteReasoner interface."""
     user_content = build_remotereasoner_user_content_oracle(
         item, use_oracle=use_oracle, image_first=image_first
     )
@@ -222,108 +197,106 @@ def run_remotereasoner_inference(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="WildBench：RemoteReasoner Local reasoning + Rules/judge Evaluation")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--model_path",
         type=str,
         default=None,
-        help="RemoteReasoner Merge weight directories (default)：<WildBench>/RS_model/RemoteReasoner/checkpoints/RemoteReasoner-7B-merged-bf16）",
+        help="Local checkpoint directory.",
     )
     parser.add_argument(
         "--model_label",
         type=str,
         default="",
-        help="Output Subdirectorate Name",
+        help="Model identifier used in result paths.",
     )
     parser.add_argument(
         "--judge_model",
         type=str,
         default="o3-mini",
-        help="judge Model name used in the drive",
+        help="Model used for optional online judging.",
     )
     parser.add_argument(
         "--input",
         type=str,
         default="eval_data/VertiCueBench/raw",
-        help="QA jsonl or table of contents (relative) eval Directory or Absolute Path）",
+        help="Directory containing task QA files.",
     )
     parser.add_argument(
         "--image_field",
         type=str,
         default="previews",
-        help="images Keys：previews / rgb / chm；or multi_image（rgb+chm）；or rgb_only（From multi_image Only take rgb）",
+        help="Image representation to read from each record.",
     )
     parser.add_argument(
         "--num_samples",
         type=int,
         default=None,
-        help="Maximum number of total bars loaded (small sample to trial)）",
+        help="Limit the total number of questions.",
     )
     parser.add_argument(
         "--num_samples_per_task",
         type=int,
         default=None,
-        help="Each task Maximum number of articles retained",
+        help="Limit the number of questions per task.",
     )
     parser.add_argument(
         "--output",
         type=str,
         default="eval_results_remotereasoner",
-        help="Roots of Results",
+        help="Output path.",
     )
     parser.add_argument(
         "--workers",
         type=int,
         default=1,
-        help="parallel threads;singlecards PtEngine Recommendations 1（>1 And still, it’s based on chaining.）",
+        help="Number of parallel workers.",
     )
     parser.add_argument(
         "--skip_existing",
         action="store_true",
-        help="Skipped results json Samples of the",
+        help="Skip previously saved predictions.",
     )
     parser.add_argument(
         "--device",
         type=int,
         default=1,
-        help="GPU Number, with RemoteReasoner(args, device=0) Unanimously.",
+        help="Device for local inference.",
     )
     parser.add_argument(
         "--temperature",
         type=float,
         default=0.0,
-        help="Generate temperature, evaluation fixed as 0",
+        help="Sampling temperature.",
     )
     parser.add_argument(
         "--max_tokens",
         type=int,
         default=128,
-        help="Maximum Generation token（default 128；OOM ♪ When the main drops are --max_pixels）",
+        help="Maximum number of generated tokens.",
     )
     parser.add_argument(
         "--max_pixels",
         type=int,
         default=518400,
         help=(
-            "Maximum pixels for multi-module template side images (wided)×High），Yes. swift resize To narrow down the map to save the visible.。"
-            "default 518400≈720×720；L5-2 Double-charting can be dropped. 262144(512²) or 401408(632²)。"
-            "Set 0 Expressed unlimited (easy) OOM）。"
+            "Image pixel budget."
         ),
     )
     parser.add_argument(
         "--cuda_empty_cache_each",
         action="store_true",
-        help="After each sample’s reasoning, torch.cuda.empty_cache()，Debris mitigation (slowly)）",
+        help="Release cached CUDA allocations after each example.",
     )
     parser.add_argument(
         "--use_oracle",
         action="store_true",
-        help="Will oracle_prompt - I’ll take it. question（and evaluate.py Act in a uniform manner.）",
+        help="Include the supplied Oracle evidence.",
     )
     parser.add_argument(
         "--image_first",
         action="store_true",
-        help="Enter the order of the picture to be in front of the picture, and the text to be later (default text to be in front)）",
+        help="Place the image before the question.",
     )
     return parser.parse_args()
 
@@ -360,7 +333,7 @@ def main() -> None:
         print(f"skip_existing: Skip {before - len(QA)} The article has been concluded, the rest {len(QA)} Article")
 
     total = len(QA)
-    print(f"Total {total} Sample，workers={args.workers}，model_path={mp}")
+    print(f"Evaluating {total} samples with {args.workers} workers using {mp}")
 
     from swift.llm import RequestConfig
 
@@ -445,5 +418,3 @@ def main() -> None:
         print(f"\n completed: total={total} correct={correct} failed={failed} acc={correct / denom:.3f}")
     else:
         print(f"\n completed: total={total} failed={failed}")
-
-

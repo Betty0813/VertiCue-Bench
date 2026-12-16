@@ -1,4 +1,4 @@
-"""Score completed AE-4 runs against the frozen references and render revision tables."""
+"""Compare program submissions with the matched Raw and Tool results."""
 import argparse
 import csv
 import hashlib
@@ -29,14 +29,14 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
-def references(directory, questions, ae3):
+def references(directory, questions, scorer):
     source = {r['condition']: r for r in csv_rows(directory / 'run_manifest.csv')
               if r['model'] == MODEL and r['condition'] in METHODS[:2]}
     if source.keys() != set(METHODS[:2]) or source['Tool']['protocol'] != 'tool_once_task_geometry':
-        raise ValueError('AE-3 archive lacks Qwen3.5-9B Raw and the revised Tool-once reference.')
+        raise ValueError('Reference directory lacks Qwen3.5-9B Raw and matching single-query Tool results.')
     for condition, manifest in source.items():
-        if ae3.fingerprint(Path(manifest['path'])) != manifest['sha256']:
-            raise ValueError(f'{condition} predictions changed since the AE-3 archive was frozen.')
+        if scorer.fingerprint(Path(manifest['path'])) != manifest['sha256']:
+            raise ValueError(f'{condition} predictions changed since the Reference directory was frozen.')
     rows = {c: {} for c in source}
     for row in csv_rows(directory / 'per_question_results.csv'):
         c, qid = row['condition'], row['question_id']
@@ -56,7 +56,7 @@ def references(directory, questions, ae3):
                                         0 if c == 'Raw' else None))
     for c in rows:
         if rows[c].keys() != questions[c].keys():
-            raise ValueError(f'Incomplete AE-3 per-question reference: {c}')
+            raise ValueError(f'Incomplete per-question reference: {c}')
     return rows, source
 
 
@@ -68,17 +68,17 @@ def numeric(value, name, qid):
     return value
 
 
-def score_submission(raw, question, ae3):
-    result = ae3.score({'raw': raw}, question)
+def score_submission(raw, question, scorer):
+    result = scorer.score({'raw': raw}, question)
     if result[0] != 'invalid_answer' or question['question_type'] != 'unique_multiple_choice':
         return result
-    # AE-3 already recognizes "letter. exact option text". Try each displayed
+    # The scorer already recognizes "letter. exact option text". Try each displayed
     # letter with that same mapping and accept only a unique match.
     from core import mapping
     matches = [key for key in question['answer_space'] if mapping(f'{key}. {raw}', question) == key]
     if len(matches) != 1:
         return result
-    status, answer, score, _ = ae3.score({'raw': matches[0]}, question)
+    status, answer, score, _ = scorer.score({'raw': matches[0]}, question)
     return status, answer, score, 'unique_displayed_option'
 
 
@@ -89,7 +89,7 @@ def usable_measurements(trace):
         for value in (entry.get('result') or {} for entry in trace))
 
 
-def score_new(directory, questions, groups, ae3, method):
+def score_new(directory, questions, groups, scorer, method):
     rows = {}
     for p in sorted(directory.glob('*.json')):
         r = read_json(p)
@@ -104,7 +104,7 @@ def score_new(directory, questions, groups, ae3, method):
             status, answer, score, reason = 'infra_error_pending', None, None, r.get('error')
         elif state == 'submitted':
             raw = r['final_answer']
-            status, answer, score, reason = score_submission(raw, q, ae3)
+            status, answer, score, reason = score_submission(raw, q, scorer)
             if score is None:
                 status, score = 'invalid_answer', 0
         elif state in {'program_failure', 'submission_failure', 'length_truncated'}:
@@ -236,7 +236,7 @@ def write_attempt_costs(run_root, runs, completion, core):
     core.write_csv(run_root/'report'/'attempt_costs.csv',output)
 
 
-def smoke_report(run_root, questions, ae3, core):
+def smoke_report(run_root, questions, scorer, core):
     ids = read_json(Path(__file__).parent / 'configs/common.json')['smoke_ids']
     selected = {qid: questions[qid] for qid in ids}
     levels = {q['task'].split('-')[0] for q in selected.values()}
@@ -252,7 +252,7 @@ def smoke_report(run_root, questions, ae3, core):
                 raise ValueError(f'Smoke scope or fixed question identifiers differ: {directory}')
         elif (directory/'records').exists():
             raise ValueError(f'Missing smoke configuration snapshot: {directory}')
-        scored = score_new(directory / 'records', selected, dict.fromkeys(ids), ae3, method)
+        scored = score_new(directory / 'records', selected, dict.fromkeys(ids), scorer, method)
         runs[method] = scored
         for qid in ids:
             row = scored[qid]
@@ -299,185 +299,51 @@ def smoke_report(run_root, questions, ae3, core):
     print(path)
 
 
-def trace_case(method, row):
-    r = read_json(Path(row['prediction_path']))
-    # Keep genuine query arguments and returned measurements. Avoid embedding images or model thought text.
-    events = []
-    for entry in r['tool_trace']:
-        event = {k: entry[k] for k in ('index','tool','args','candidate_or_point_id','step_index','executed')
-                 if k in entry}
-        measurement = entry.get('result',entry.get('response'))
-        if isinstance(measurement, dict):
-            event['returned'] = {k:v for k,v in measurement.items()
-                                 if v is None or isinstance(v,(int,float,bool)) or k in ('error','unit')}
-        events.append(event)
-    execution = []
-    for e in r['trajectory']:
-        if e.get('event_type') != 'execution':
-            continue
-        code = e.get('code') or ''
-        lines = [line.strip()[:200] for line in code.splitlines() if any(
-            token in line for token in ('get_chm_', 'ReturnAnswer', '["mean"]', "['mean']", '["max"]', "['max']"))]
-        execution.append(dict(step_index=e['step_index'], code_lines=lines,
-                              error=str(e.get('error') or '')[:160]))
-    changes = []
-    previous = {}
-    for event in events:
-        label = event.get('candidate_or_point_id')
-        args = event.get('args', {})
-        if (not label or not args or not event.get('returned', {}).get('success')
-                or not isinstance(event.get('step_index'), int)):
-            continue
-        old = previous.get(label)
-        if (old and old['step_index'] < event['step_index']
-                and (old['tool'], old['args']) != (event['tool'], args)):
-            changes.append(dict(candidate=label, previous_query=old['index'], next_query=event['index']))
-        previous[label] = event
-    return dict(method=method, question_id=row['question_id'], task=row['task'], path=row['prediction_path'],
-                model_requests=row['model_requests'], code_executions=row['code_executions'],
-                chm_queries=row['chm_queries'], queries=events, changed_queries=changes,
-                execution=execution, final_answer=r['final_answer'], gt=row['gt'], correct=row['unified_correct'],
-                status=r['status'], error=r.get('error'))
-
-
-def cases(data):
-    sp, pgu = (data[MODEL,c] for c in METHODS[2:])
-    chosen, seen = [], set()
-    # Prefer recorded PGU measurements. A run with zero queries is still an observed outcome.
-    eligible = sorted(sp.keys() & pgu.keys(), key=lambda k: (pgu[k]['chm_queries'] == 0, k))
-    def add(k, category):
-        chosen.append({'category':category, 'question_id':k, 'records':[
-            trace_case('SP-CHM', sp[k]), trace_case('PGU-Check', pgu[k])]})
-        seen.add(k)
-    # Sort by fixed identifiers within each disclosed descriptive category.
-    for name, before, after in [('SP incorrect / PGU correct',0,1), ('SP correct / PGU incorrect',1,0),
-                                ('both incorrect',0,0), ('both correct',1,1)]:
-        for k in eligible:
-            if k in seen or sp[k]['unified_correct'] != before or pgu[k]['unified_correct'] != after:
-                continue
-            add(k, name)
-            break
-        if len(chosen) == 3:
-            break
-    for k in eligible:
-        if len(chosen) >= 3:
-            break
-        if k not in seen:
-            sp_outcome = 'correct' if sp[k]['unified_correct'] else 'incorrect'
-            pgu_outcome = 'correct' if pgu[k]['unified_correct'] else 'incorrect'
-            add(k, f'SP {sp_outcome} / PGU {pgu_outcome}')
-    return chosen
-
-
-def pct(v):
-    return '—' if v is None else f'{100*v:.2f}%'
-
-
-def pp(v):
-    return '—' if v is None else f'{100*v:+.2f}'
-
-
-def fmt(v):
-    return '—' if v is None else f'{v:.2f}'
-
-
-def render(out, metrics, paired, costs, examples, meta):
-    micro = {(r['condition'], r['scope']):r for r in metrics if r['aggregation']=='item_micro'}
-    totals = {c:micro[c,'Overall'] for c in METHODS}
-    cs = {r['condition']:r for r in costs if r['scope']=='Overall'}
-    ordered = list(dict.fromkeys(r['scope'] for r in metrics if r['condition']=='Raw' and r['scope']!='L1-L4'))
-    deltas = {(r['a'],r['b'],r['scope']):r for r in paired}
-    def table(header, rows):
-        return '\n'.join(['| '+' | '.join(header)+' |','|'+'|'.join(['---']*len(header))+'|']+
-                         ['| '+' | '.join(map(str,r))+' |' for r in rows])
-    def acc(c):
-        r=totals[c]
-        return f"{r['n_correct']}/{r['n']} ({pct(r['accuracy'])})"
-    def delta(a,b):
-        r=deltas[a,b,'Overall']
-        p = '—' if r['p_adjusted'] is None else f"{r['p_adjusted']:.3g}"
-        return (f"{pp(r['delta'])} pp (95% CI {pp(r['delta_low'])} to {pp(r['delta_high'])}, "
-                f"n={r['n_paired']}, Holm p={p})")
-    main=table(['range',*METHODS], [[L5_NAMES.get(s,s),*[f"{pct(micro[c,s]['accuracy'])} "
-               f"({micro[c,s]['n_correct']}/{micro[c,s]['n']})" for c in METHODS]] for s in ordered])
-    cost=table(['Methodology','Effective submission rate','CHM Usage','Master model request/Title','Python Implementation/Title','CHM Query/Title','Input tokens/Title','Output tokens/Title',
-                'Total tokens/Title','Time-consuming seconds/Title','Program or submission failed','Cut the number of outstanding questions','Infrastructure refilling attempts'],
-               [[c,pct(cs[c]['valid_submission_rate']),pct(cs[c]['tool_use_rate']),
-                 *[fmt(cs[c]['mean_'+key]) for key in MEASURES],pct(cs[c]['execution_or_submission_failure_rate']),
-                 cs[c]['length_truncated_terminal'] if c in RUN_DIRS else '—',
-                 cs[c]['infrastructure_retries'] if c in RUN_DIRS else '—'] for c in METHODS])
-    case_notes=[]
-    for case in examples:
-        notes=[]
-        for r in case['records']:
-            first=r['queries'][:1]
-            measurement=json.dumps(first, ensure_ascii=False) if first else '[]'
-            execution=r['execution'][:2]
-            steps=' '.join(f"Rule {e['step_index']+1} Rounding Snippets `{' / '.join(e['code_lines'][:2])}`。"
-                           for e in execution if e['code_lines'])
-            if r['changed_queries']:
-                change=r['changed_queries'][0]
-                steps += (f" candidate `{change['candidate']}` Number of years {change['previous_query']} and "
-                          f"{change['next_query']} The sub-search has changed the tool or coordinates over the cycle.。")
-            submission = str(r['final_answer']) if r['status']=='submitted' else f"Not submitted（{r['status']}）"
-            notes.append(f"{r['method']} Send {r['model_requests']} Submodel requests, execution {r['code_executions']} Number of times Python、Query CHM {r['chm_queries']} Number of times，"
-                         f"First Query `{measurement}`，Actual status of submission `{submission}`，Reference to the answer `{r['gt']}`。"
-                         f" {steps} [Records rounded]({Path(r['path']).as_posix()})")
-        case_notes.append(f"- `{case['question_id']}`（{case['category']}）。"+' '.join(notes))
-    leaf_diffs=[r for r in paired if (r['a'],r['b'])==('SP-CHM','PGU-Check') and '-' in r['scope']
-                and r['scope']!='L1-L4' and r['delta'] is not None]
-    sorted_diffs=sorted(leaf_diffs,key=lambda r:(r['delta'],r['scope']))
-    extremes=', '.join(f"{r['scope']} {pp(r['delta'])} pp" for r in (sorted_diffs[0], sorted_diffs[-1]))
-    clustering=f"{meta['bootstrap_draws']:,}"
-    text=f"""# Programmatic and structured-prompt baselines
-
-## Methods
-
-SP-CHM and PGU-Check use the Qwen3.5-9B backbone and the released benchmark
-inputs. SP-CHM executes a single program. PGU-Check uses a measure, bind,
-and check workflow with a bounded number of steps. The structured CoT
-conditions use their corresponding fixed prompts.
-
-## Main results
-
-{main}
-
-## Paired comparisons and cost
-
-The overall PGU-Check minus SP-CHM difference is
-{delta('SP-CHM','PGU-Check')}. Task-level comparisons use same-question
-pairing and {clustering} scene-cluster bootstrap draws.
-
-{cost}
-
-The cost table includes model requests, code executions, and CHM measurements
-recorded by the method runner.
-
-[Accuracy](accuracy.csv) · [Paired statistics](paired.csv) · [Cost](cost.csv)
-"""
-    (out/'programmatic_and_cot_analysis.md').write_text(text,encoding='utf-8')
+def render(out, metrics, costs):
+    text = ["# Programmatic reasoning results", "",
+            "Accuracy pools questions within each level and across all five levels.", "",
+            "| Method | L1 | L2 | L3 | L4 | L5 | Overall | Scored |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for method in METHODS:
+        rows = {r["scope"]: r for r in metrics if r["condition"] == method and r["aggregation"] == "item_micro"}
+        scores = [rows[k]["accuracy"] for k in ("L1", "L2", "L3", "L4", "L5", "Overall")]
+        text.append(f"| {method} | " + " | ".join(f"{v:.2%}" if v is not None else "—" for v in scores)
+                    + f" | {rows['Overall']['n']} |")
+    text += ["", "## Execution reliability", ""]
+    for row in costs:
+        if row["scope"] == "Overall" and row["condition"] in RUN_DIRS:
+            text.append(f"- {row['condition']} submitted valid answers on {row['valid_submission_rate']:.2%} of "
+                        f"{row['n']} questions.")
+    text += ["", "See paired.csv for differences and adjusted tests, cost.csv for resource use, "
+             "and scores.csv for per-question outcomes."]
+    (out / "programmatic_results.md").write_text("\n".join(text) + "\n", encoding="utf-8")
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--smoke',action='store_true',help='Check parser integration on the smoke runs only.')
     parser.add_argument('--run-root',type=Path,help='Override the scope directory containing both method runs.')
-    parser.add_argument('--ae3-archive',type=Path,default=REPO/'outputs/statistical_analysis/v4_20261130_oracle_wording')
+    parser.add_argument('--reference-dir','--ae3-archive', type=Path, default=REPO / 'outputs/statistical_analysis/main_comparison')
     args=parser.parse_args()
     if args.run_root is None:
         args.run_root=REPO/'outputs/programmatic_baselines'/('smoke' if args.smoke else 'full')
     sys.path.insert(0,str(REPO/'scripts/statistical_analysis'))
-    ae3=importlib.import_module('run')
+    scorer=importlib.import_module('run')
     core=importlib.import_module('core')
     audits=importlib.import_module('audits')
-    tool,_,_=audits.load(audits.QA/'VertiCueBench/oracle',audits.GT)
-    if args.smoke:
-        smoke_report(args.run_root, tool, ae3, core)
-        return
     raw,_,_=audits.load(audits.QA/'VertiCueBench/raw',audits.GT)
-    if len(raw)!=1534 or raw.keys()!=tool.keys() or len({q['task'] for q in raw.values()})!=17:
-        raise ValueError('Formal report requires the original 1,534-item/17-task cohort.')
-    questions={'Raw':raw,'Tool':tool,'SP-CHM':tool,'PGU-Check':tool}
+    if args.smoke:
+        smoke_report(args.run_root, raw, scorer, core)
+        return
+    cfg = read_json(Path(__file__).parent / "configs/common.json")
+    n_expected = cfg["expected_samples"]
+    t_expected = cfg["expected_tasks"]
+    if (len(raw) != n_expected
+            or len({q["task"] for q in raw.values()}) != t_expected):
+        raise ValueError(
+            f"Expected {n_expected} questions across {t_expected} tasks."
+        )
+    questions={c: raw for c in METHODS}
     groups=core.groups(raw)
     snapshots,runs={},{}
     for c,sub in RUN_DIRS.items():
@@ -486,10 +352,14 @@ def main():
             snapshot=read_json(directory/'config_snapshot.json')
             if snapshot['scope']!='full' or snapshot['settings']['model']!='Qwen/Qwen3.5-9B':
                 raise ValueError(f'{c} is not the requested full formal Qwen3.5-9B run.')
+            for key in ("expected_samples", "expected_tasks", "tool_budget", "temperature", "presence_penalty",
+                        "max_tokens", "image_field", "input_dir"):
+                if snapshot["settings"].get(key) != cfg[key]:
+                    raise ValueError(f"{c} run differs from the released configuration on {key}.")
             snapshots[c]=snapshot
         elif (directory/'records').exists():
             raise ValueError(f'Missing full configuration snapshot: {directory}')
-        runs[c]=score_new(directory/'records',tool,groups,ae3,c)
+        runs[c]=score_new(directory/'records',raw,groups,scorer,c)
     out=args.run_root/'report'
     counts=write_completion(out,runs,core)
     write_attempt_costs(args.run_root,runs,counts,core)
@@ -500,34 +370,36 @@ def main():
                   f"not started {r['not_started']}.")
         print(f"Partial run: completion only. {out/'completion.csv'}")
         return
-    data,source=references(args.ae3_archive,questions,ae3)
+    data,source=references(args.reference_dir,questions,scorer)
+    for method, records in data.items():
+        for qid, r in records.items():
+            if r["scene_group"] != groups[qid] or r["unified_correct"] is None:
+                raise ValueError(f"Incomplete or mismatched reference for {method}/{qid}")
     data.update(runs)
     versions={c:m['version'] for c,m in source.items()}
-    versions.update({c:'AE4-structured-program' for c in runs})
-    meta=read_json(args.ae3_archive/'analysis_metadata.json')
+    versions.update({c:'structured-program' for c in runs})
+    meta=read_json(args.reference_dir/'analysis_metadata.json')
     for key in ('checkpoint','model','tool_budget','temperature','presence_penalty','max_tokens','input_dir','image_field'):
         if snapshots['SP-CHM']['settings'][key]!=snapshots['PGU-Check']['settings'][key]:
             raise ValueError(f'Formal method configurations disagree on {key}.')
     boot={'main':core.Bootstrap(raw,meta['bootstrap_draws'],meta['seed'])}
     data={(MODEL,c):v for c,v in data.items()}
-    leaf,agg=ae3.summary_metrics(data,boot,{(MODEL,c):v for c,v in versions.items()})
+    leaf,agg=scorer.summary_metrics(data,boot,{(MODEL,c):v for c,v in versions.items()})
     metrics=leaf+agg
     for row in metrics:
         if row['condition'] in RUN_DIRS:
             row['evidence']='new_full_experiment'
     families=[dict(a=a,b=b,models=[MODEL],name=f'{a}-{b}',groups=['leaf','main']) for a,b in
               [('SP-CHM','PGU-Check'),('Raw','SP-CHM'),('Tool','SP-CHM')]]
-    paired=ae3.paired_metrics({'families':families},data,boot,questions,[])
+    paired=scorer.paired_metrics({'families':families},data,boot,questions)
     costs=cost_rows(data,core)
-    examples=cases(data)
     for filename,rows in [('accuracy.csv',metrics),('paired.csv',paired),('cost.csv',costs)]:
         core.write_csv(out/filename,rows)
     core.write_csv(out/'scores.csv',[dict(condition=c,**r) for (_,c),rows in data.items() for r in rows.values()])
-    core.write_json(out/'cases.json',examples)
-    core.write_json(out/'sources.json',{'archive':str(args.ae3_archive),'reference_runs':source,'new_runs':snapshots,
+    core.write_json(out/'sources.json',{'archive':str(args.reference_dir),'reference_runs':source,'new_runs':snapshots,
                                        'seed':meta['seed'],'draws':meta['bootstrap_draws'],'scoring':meta['scoring']})
-    render(out,metrics,paired,costs,examples,meta)
-    print(out/'programmatic_and_cot_analysis.md')
+    render(out,metrics,costs)
+    print(out/'programmatic_results.md')
 
 
 if __name__=='__main__':

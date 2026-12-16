@@ -1,53 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-calibrate_l5_params.py
+"""Estimate height and spectral parameters from paired source imagery.
 
-According to L5 Data/Mandate norms and bottom CHM-NAIP Data, offline statistics and generation L5 Related key parameter configuration，
-Output to configs/l5_config.jsonl（Single JSON Object, indented format, easy to read manually and diff，Follow-up L5-* GT Generate script to reuse）。
-
-Current version by docs/L5 Data Determination.md Medium“A valid idea for matching the data set”Yes. 8 Step-by-step organization；
-Steps 3、6、8 Keep it real and diagnostics It’s... note writing;steps 1/2/4/5/7 Data-drive tagging by document。
-
-1）Offline statistics (one-time)）：For each chip Calculate mean_h/p95_h/std_h/valid_frac、veg_mean_h，Press land_cover Summary，
-   and output chip List（chm_path/naip_path/lc）For steps 4/5/7 Use。
-2）Freeze. T_range：Only forest/shrubland/water . By document Step 0–2 Class internal imaging meta-screening (vegetation) NDVI>t_veg；water NDWI+NDVI+NIR+Texture），Quality threshold N_min/p_min(lc)，And then split by class. T_range；water Use Q50–Q95、Minimum inter-area width and upper boundary clamp and do water/shrubland Separation Check。
-3）Freeze. K_T, P_HIGH, P_LOW：Hold CLI/Default value，note Description needs to be combined geo_score Rewind distribution。
-4）Freeze. δ_in/δ_out：Overachievement mean_h margin simulation, take P95 As a recommendation δ（Yeah. CLI Overwrite）。
-5）Freeze. S_rgb/S_rgb_pair：Fixed RGB Histogram is done. Randomly correct./Similar to Similarity Distribution, Data Drive Threshold。
-6）Freeze. L5-2 Threshold: maintained CLI/Default value，note Description required L5-2 Combining in the typographic script align_score Merger。
-7）Freeze. L5-4 water：NDWI+NIR The grid is well searched. (t_ndwi*, t_nir*)、T_ndwi，Random ROI Go! Go! water_frac_in Distribution P_water_*。
-8）Freeze. L5-4 Radius/Weight: Keep document recommended value，T_open/T_shelter By mean_h Sorting，note Write。
-
-Annotations：
-- and L1–L4 Consistency of common engagements：
-  * CHM_NODATA = 65535
-  * CHM Like dollar /100 → Mee.
-- Parameters not fully marked as data drivers (e.g., not yet fully L5-2 It’s... align_score Details、L5-4 Water bodies NDWI Threshold Equivalence），
-  The recommended default or place in the document is currently used to facilitate the follow-up of the overlaps in the same configuration file。
-
-Run Example (Recommend Start Configuration)）：
-
-    python scripts/calibrate_l5_params.py \
-        --data_root data \
-        --files_csv docs/metadata/files.csv \
-        --max_rows 1000 \
-        --max_delta_samples 200 \
-        --max_rgb_random_pairs 500 \
-        --max_rgb_same_class_pairs 500 \
-        --max_water_chips 100 \
-        --max_nonwater_chips 300 \
-        --max_rois_per_chip 15
-
-Common over-spent categories (subject to adjustment as required)）：
-
-- Data Range：`--data_root`, `--files_csv`, `--max_rows`
-- T_range Relevant：`--ndvi_thresh_veg`, `--min_veg_frac`, `--T_range_q_low`, `--T_range_q_high`
-- L5-1/L5-3 Can’t handle it.：`--K_T`, `--P_HIGH`, `--P_LOW`
-- Steps 4（δ Sample size：`--max_delta_samples`, `--skip_step4`
-- Steps 5（S_rgb/S_rgb_pair Sample size：`--max_rgb_random_pairs`, `--max_rgb_same_class_pairs`, `--skip_step5`
-- Steps 7（Size of sampling (water threshold typologies)：`--max_water_chips`, `--max_nonwater_chips`, `--max_rois_per_chip`, `--skip_step7`
-- L5-4 Geometry and Stability：`--r_in`, `--R_out_min`, `--R_out_max`, `--K_R`, `--M_sep`, `--l5_4_P_win`, `--delta_score`
+This utility retains legacy configuration keys. Consult docs/construction.md
+for the task mapping and the frozen parameter values used for evaluation.
 """
 
 from __future__ import annotations
@@ -66,13 +22,12 @@ import rasterio
 from rasterio.warp import reproject, Resampling
 
 
-# With data sets README and L1–L4 Scripts are consistent
 CHM_NODATA = 65535
 
 
 @dataclass
 class ChipStats:
-    """Single CHM chip by the size of the）。"""
+
 
     mean_h: float
     p95_h: float
@@ -81,10 +36,7 @@ class ChipStats:
 
 
 def read_chm_meters(chm_path: Path) -> np.ndarray:
-    """
-    Read CHM Floating Point Group for Mi Unit，NoData Set NaN。
-    and L1–L4 Same usage in the medium：raw / 100.0。
-    """
+    """Load CHM heights in meters using the raster validity information."""
     with rasterio.open(chm_path) as ds:
         arr = ds.read(1).astype(np.float32)
     chm_m = np.where(arr == CHM_NODATA, np.nan, arr / 100.0)
@@ -92,11 +44,7 @@ def read_chm_meters(chm_path: Path) -> np.ndarray:
 
 
 def compute_chip_stats(chm_path: Path) -> Optional[ChipStats]:
-    """
-    For individual CHM Document calculation of whole graph statistics：
-    - mean_h / p95_h / std_h
-    - valid_frac（Active mitometric ratio）
-    """
+
     chm_m = read_chm_meters(chm_path)
     valid = np.isfinite(chm_m)
     n_total = chm_m.size
@@ -112,10 +60,7 @@ def compute_chip_stats(chm_path: Path) -> Optional[ChipStats]:
 
 
 def land_cover_code_to_name(code: int) -> Optional[str]:
-    """
-    According to data/README.md Medium land_cover Map, convert numbers code to the main class name after polymerization。
-    Only back here. L5 How many classes will be used, and the others will return None。
-    """
+
     mapping = {
         11: "water",
         21: "developed",
@@ -131,13 +76,7 @@ def land_cover_code_to_name(code: int) -> Optional[str]:
 
 
 def resolve_chm_path(data_root: Path, chm_rel: str) -> Optional[Path]:
-    """
-    Will files.csv Medium CHM Relative path resolution as actual file path。
-    - Try the original path first. data_root / chm_rel。
-    - Try again. chm/{zone}-{y3}/{y3}/Filename (e.g., chm/10/381/xxx -> chm/10-381/381/xxx）。
-    - If still not present: when same zone I’ve got it. 10-381 When you wait for a directory, try chm/10-381/{y3}/Filename，
-      ♪ To support the same ♪ 10-381 Next y3 Subdirectories (e.g., 381、382、383）。
-    """
+
     path = data_root / chm_rel
     if path.exists():
         return path
@@ -149,12 +88,12 @@ def resolve_chm_path(data_root: Path, chm_rel: str) -> Optional[Path]:
         if not (zone.isdigit() and y3.isdigit()):
             return None
         rest = "/".join(parts[3:])
-        # Try chm/10/381/xxx.tif -> chm/10-381/381/xxx.tif
+        # Try the extracted archive layout when the catalogue uses separate zone and group directories.
         alt_rel = f"chm/{zone}-{y3}/{y3}/{rest}"
         alt_path = data_root / alt_rel
         if alt_path.exists():
             return alt_path
-        # Same zone I’ve got it. 10-XXX ♪ When the catalogue is trying ♪ 10-XXX/{y3}/rest（Like 10-381/382、10-381/383）
+
         chm_base = data_root / "chm"
         if chm_base.is_dir():
             prefix = f"{zone}-"
@@ -169,12 +108,7 @@ def resolve_chm_path(data_root: Path, chm_rel: str) -> Optional[Path]:
 
 
 def resolve_naip_path(data_root: Path, naip_rel: str) -> Optional[Path]:
-    """
-    Will files.csv Medium NAIP Relative path resolution as actual file path。
-    - Try the original path first and then try again. naip/{zone}-{y3}/{y3}/Filename。
-    - If not yet: same zone I’ve got it. 10-381 When you wait for a directory, try naip/10-381/{y3}/Filename，
-      ♪ To support the same ♪ 10-381 Next y3 Subdirectorate (with resolve_chm_path The rules are consistent.）。
-    """
+
     path = data_root / naip_rel
     if path.exists():
         return path
@@ -212,17 +146,13 @@ def compute_veg_mean_height(
     N_min: int = 100,
     eps: float = 1e-6,
 ) -> Optional[float]:
-    """
-    Intravegetation sample size veg_mean_h（Document Step 2）。
-    M_valid = (mask==1) AND chm Validity；M_veg = (NDVI > t_veg)；M = M_valid AND M_veg；
-    H_i = mean(h_m[M])。Just... |M|>=N_min and |M|/|M_valid|>=min_veg_frac Back on time。
-    """
+
     H, W = chm_m.shape
-    # CHM It could be in itself. NaN（NoData），- I’m not sure.
+
     base_valid = np.isfinite(chm_m)
 
     with rasterio.open(chm_path) as chm_ds, rasterio.open(naip_path) as nds:
-        # Read NAIP：Red(1)、NIR(4)、mask(5)
+
         red = nds.read(1).astype(np.float32)
         nir = nds.read(4).astype(np.float32) if nds.count >= 4 else None
         mask = (
@@ -294,7 +224,7 @@ def compute_veg_mean_height(
 
 
 def _local_std_5x5(gray: np.ndarray) -> np.ndarray:
-    """5×5 Window local standards deviation, border use nan After filling, participation in calculation is as nan。"""
+    """Compute local height variability in a 5 by 5 neighborhood."""
     from numpy.lib.stride_tricks import sliding_window_view
     H, W = gray.shape
     padded = np.pad(gray.astype(np.float32), 2, mode="constant", constant_values=np.nan)
@@ -317,12 +247,7 @@ def compute_water_mean_height(
     p_min_water: float = 0.05,
     eps: float = 1e-6,
 ) -> Optional[float]:
-    """
-    Intra-water samples water_mean_h（Document Step 2）。
-    M_valid = (naip_mask==1) AND (chm Validity)；M_w0 = (NDWI>t_ndwi) AND (NDVI<t_ndvi_water) AND (NIR<t_nir_water)；
-    optional M_tex = (local_std(gray,5) < t_tex)；M = M_valid AND M_w0 [AND M_tex]；H_i = mean(h_m[M])。
-    Just... |M|>=N_min and |M|/|M_valid|>=p_min_water Back on time。
-    """
+
     H, W = chm_m.shape
     base_valid = np.isfinite(chm_m)
 
@@ -399,11 +324,7 @@ def collect_stats_by_land_cover(
     Dict[str, List[float]],
     List[Dict[str, Any]],
 ]:
-    """
-    Press dominant land cover Summary CHM Statistical volume of the whole picture and output chip List for Steps 4/5/7 Use。
-    Steps 2 Within class height: only forest/shrubland/water Category III. For vegetation veg_mean_h（NDVI>t_veg + Quality threshold）；Water column water_mean_h（NDWI+NDVI+NIR+Optional texture + Quality threshold）。
-    Back veg_means_by_lc：Ham forest、shrubland It’s... veg_mean_h and water It’s... water_mean_h（_Other Organiser wetland）。
-    """
+
     per_lc_stats: Dict[str, List[ChipStats]] = defaultdict(list)
     all_stats: List[ChipStats] = []
     veg_means_by_lc: Dict[str, List[float]] = defaultdict(list)
@@ -477,9 +398,8 @@ def collect_stats_by_land_cover(
     return per_lc_stats, all_stats, veg_means_by_lc, chip_rows
 
 
-# ---------- Steps 4：Overachievement mean_h Difference → Recommendations δ_in/δ_out ----------
 def _mean_h_variant_full(chm_m: np.ndarray) -> Optional[float]:
-    """Achieved A：All active images participation mean。"""
+
     valid = np.isfinite(chm_m)
     if not np.any(valid):
         return None
@@ -487,7 +407,7 @@ def _mean_h_variant_full(chm_m: np.ndarray) -> Optional[float]:
 
 
 def _mean_h_variant_no_border(chm_m: np.ndarray, border: int = 1) -> Optional[float]:
-    """Achieved B：Exclusion of boundaries border Effective pixels after pixels (mocked boundary contains differences in mode)）。"""
+
     valid = np.isfinite(chm_m)
     if border > 0 and chm_m.ndim == 2:
         H, W = chm_m.shape
@@ -506,10 +426,7 @@ def compute_delta_recommendation(
     max_samples: int = 200,
     seed: int = 42,
 ) -> Tuple[float, List[float], Dict[str, Any]]:
-    """
-    Yes, it is. chip Multiple mean_h Averages achieved, statistical margin distribution, take P95 As a recommendation δ。
-    Back (recommended_delta, list_of_deltas, diagnostics_dict)。
-    """
+    """Estimate inner and outer margins from variation in masked mean heights."""
     rng = random.Random(seed)
     indices = list(range(len(chip_rows)))
     if len(indices) > max_samples:
@@ -533,13 +450,11 @@ def compute_delta_recommendation(
     }
 
 
-# ---------- Steps 5：RGB Histogram Similarity → S_rgb / S_rgb_pair ----------
-# Histogram is dead.：RGB Space、8×8×8 bins、Normalize, cosine similarities
 RGB_HIST_BINS = (8, 8, 8)
 
 
 def _rgb_histogram_normalized(rgb: np.ndarray, mask: Optional[np.ndarray] = None) -> np.ndarray:
-    """RGB Three Channels 8×8×8 Histogram, unicode sum=1。rgb Shape (H,W,3)，Value Field [0,1]。"""
+
     if mask is None:
         mask = np.ones((rgb.shape[0], rgb.shape[1]), dtype=bool)
     valid = mask & np.all(np.isfinite(rgb), axis=-1)
@@ -559,7 +474,7 @@ def _rgb_histogram_normalized(rgb: np.ndarray, mask: Optional[np.ndarray] = None
 
 
 def _cosine_sim(a: np.ndarray, b: np.ndarray) -> float:
-    """Cosine Similarity，[0,1] Normalize vector。"""
+
     adotb = float(np.dot(a, b))
     na = np.linalg.norm(a)
     nb = np.linalg.norm(b)
@@ -569,7 +484,7 @@ def _cosine_sim(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _load_rgb_patch(naip_path: Path, chm_path: Path, patch_size: int = 64) -> Optional[np.ndarray]:
-    """Will NAIP It’s... R,G,B Resamp to CHM Grid, take the center. patch_size×patch_size，♪ To be normalized ♪ [0,1]。"""
+
     chm_m = read_chm_meters(chm_path)
     H, W = chm_m.shape
     with rasterio.open(chm_path) as chm_ds, rasterio.open(naip_path) as nds:
@@ -609,10 +524,7 @@ def compute_s_rgb_from_histograms(
     q_random_tail: float = 0.99,
     seed: int = 42,
 ) -> Tuple[float, float, Dict[str, Any]]:
-    """
-    Fixed RGB 8×8×8 Histogram + Cosine Similarity, sample random pairs with the same type, by distribution S_rgb、S_rgb_pair。
-    Back (S_rgb, S_rgb_pair, diagnostics_dict)。
-    """
+    """Estimate RGB similarity cutoffs using cosine similarity of color histograms."""
     rng = random.Random(seed)
     hist_cache: List[Optional[np.ndarray]] = []
     lc_per_idx: List[str] = []
@@ -665,9 +577,8 @@ def compute_s_rgb_from_histograms(
     }
 
 
-# ---------- Steps 7：NDWI+NIR Grid Search and P_water_* ----------
 def _chip_water_frac(naip_path: Path, t_ndwi: float, t_nir: float, eps: float = 1e-6) -> Optional[float]:
-    """Single chip Entire: in mask==1 Charge. NDWI，Got it. water_frac（Water surface size ratio）。G=band2, NIR=band4, mask=band5。"""
+
     with rasterio.open(naip_path) as ds:
         g = ds.read(2).astype(np.float32) / 255.0
         nir = ds.read(4).astype(np.float32) / 255.0 if ds.count >= 4 else None
@@ -692,7 +603,7 @@ def _roi_water_frac_in(
     t_nir: float,
     eps: float = 1e-6,
 ) -> Optional[float]:
-    """Yes. CHM Grids to be retrieved (cy,cx) For heart, radius. r_in ♪ Inside the circle, count water_frac_in = mean_{t∈T_ndwi} water_frac_in(t)。"""
+
     chm_m = read_chm_meters(chm_path)
     H, W = chm_m.shape
     y, x = np.ogrid[:H, :W]
@@ -736,11 +647,7 @@ def compute_water_thresholds_from_grid(
     max_rois_per_chip: int = 15,
     seed: int = 42,
 ) -> Tuple[float, float, List[float], float, Dict[str, Any], Dict[str, Any]]:
-    """
-    Use water-dominant (lc_code==11) and non-water Samples are right. t_ndwi/t_nir Grid Search；
-    Got it. (t_ndwi*, t_nir*) Post-Construction T_ndwi，Randomly ROI Upcount water_frac_in Distribution, set. P_water_ok / P_water_hard / P_water_trap。
-    Back (t_ndwi_star, t_nir_star, T_ndwi_list, t_nir_final, water_cfg_dict, diagnostics_dict)。
-    """
+    """Search NDWI and NIR thresholds using water and non-water chips."""
     if t_ndwi_grid is None:
         t_ndwi_grid = [round(0.10 + i * 0.03, 2) for i in range(11)]
     if t_nir_grid is None:
@@ -838,10 +745,7 @@ def quantile_range(
     q_low: float = 0.60,
     q_high: float = 0.80,
 ) -> Tuple[float, float]:
-    """
-    Calculate for a set of values [Q_low, Q_high] Distinguish Zones。
-    Back (low, high)，Degraded to if the sample is not adequate (nan, nan)。
-    """
+
     arr = np.asarray(values, dtype=np.float32)
     arr = arr[np.isfinite(arr)]
     if arr.size == 0:
@@ -860,9 +764,9 @@ def _diagnostics_step4(
     if delta_result is not None:
         _, _, d = delta_result
         out["data_driven"] = d
-        out["note"] = "δ By more mean_h Difference distribution P95 Mark。"
+        out["note"] = "Margins estimated from differences in masked mean height."
     else:
-        out["note"] = "No data driver, use CLI default。"
+        out["note"] = "Using configured values."
     return out
 
 
@@ -875,9 +779,9 @@ def _diagnostics_step5(
     if s_rgb_result is not None:
         _, _, d = s_rgb_result
         out["data_driven"] = d
-        out["note"] = "By RGB Histogram（8×8×8）Random right./Sort of a cosine-synchronous distribution。"
+        out["note"] = "Cosine similarity of RGB histograms from random and same-class pairs."
     else:
-        out["note"] = "No data driver, use CLI default。"
+        out["note"] = "Using configured values."
     return out
 
 
@@ -889,9 +793,9 @@ def _diagnostics_step7(
     if water_result is not None:
         _, _, _, _, _, diag = water_result
         out["data_driven"] = diag
-        out["note"] = "By water-dominant vs non-water sample NDWI/NIR Grid search and random ROI It’s... water_frac_in Distribution Mark。"
+        out["note"] = "Water and non-water chip comparison using NDWI, NIR and sampled interior fractions."
     else:
-        out["note"] = "No data driver, use CLI default。"
+        out["note"] = "Using configured values."
     return out
 
 
@@ -905,12 +809,7 @@ def build_T_range_from_stats(
     T_high_water_cap: float = 1.0,
     margin_separation: float = 0.2,
 ) -> Dict[str, Dict[str, Any]]:
-    """
-    By Document Step 2：From the upper distribution of the class T_range(lc)。
-    Vegetation type（forest/shrubland）：Q_low=Q60, Q_high=Q80。
-    water：Q50–Q95，Minimum inter-area width w_min_water，Top-line clamp. T_high<=T_high_water_cap；
-    And then we’ll do the separation. T_high(water)+margin < T_low(shrubland)，Tighten when not satisfied water Top or Up shrubland Bottom。
-    """
+    """Estimate class-dependent height intervals from valid masked measurements."""
     out: Dict[str, Dict[str, Any]] = {}
     for lc, means in veg_means_by_lc.items():
         if not means:
@@ -940,18 +839,18 @@ def build_T_range_from_stats(
                 "n_samples": len(means),
             }
 
-    # Separation Check：T_high(water) + margin < T_low(shrubland)
+
     if "water" in out and "shrubland" in out:
         T_high_w = out["water"]["T_high"]
         T_low_s = out["shrubland"]["T_low"]
         if np.isfinite(T_high_w) and np.isfinite(T_low_s) and (T_high_w + margin_separation) >= T_low_s:
-            # Tighten it up. water Upward, make T_high(water) = T_low(shrubland) - margin
+            # Tighten the upper bound for water.
             new_high_w = T_low_s - margin_separation
             if new_high_w > out["water"]["T_low"]:
                 out["water"]["T_high"] = round(new_high_w, 3)
                 out["water"]["separation_adjusted"] = True
             else:
-                # or raise shrubland Bottom
+                # Alternatively raise the lower bound for shrubland.
                 out["shrubland"]["T_low"] = round(T_high_w + margin_separation, 3)
                 out["shrubland"]["separation_adjusted"] = True
     return out
@@ -962,11 +861,7 @@ def build_T_open_T_shelter(
     q_open: float = 0.20,
     q_shelter: float = 0.80,
 ) -> Dict[str, float]:
-    """
-    According to global mean_h Distribution“Open/Cover”High threshold recommendation：
-    - T_open：Low structural boundaries (e.g., Q20）
-    - T_shelter：High-structured boundaries (e.g., Q80）
-    """
+    """Estimate open and shelter height thresholds from the selected quantiles."""
     if not all_stats:
         return {
             "T_open": float("nan"),
@@ -1005,18 +900,15 @@ def build_l5_config(
     s_rgb_result: Optional[Tuple[float, float, Dict[str, Any]]] = None,
     water_result: Optional[Tuple[float, float, List[float], float, Dict[str, Any], Dict[str, Any]]] = None,
 ) -> Dict:
-    """
-    The final assembly. L5 Configure Object(s) JSON Object），Will be written configs/l5_config.jsonl。
-    If passed in delta_result / s_rgb_result / water_result，, use data-driven tags (still available) args Overwrite）。
-    """
-    # Steps 4：δ Use data driver to recommend or CLI default
+    """Assemble calibration estimates, sampling parameters and diagnostics."""
+
     delta_in = args.delta_in
     delta_out = args.delta_out
     if delta_result is not None:
         recommended_delta, _, _ = delta_result
         delta_in = delta_out = recommended_delta
 
-    # Steps 5：S_rgb / S_rgb_pair Use data drivers or CLI default
+
     S_rgb = args.S_rgb
     S_rgb_pair = args.S_rgb_pair
     if s_rgb_result is not None:
@@ -1024,7 +916,7 @@ def build_l5_config(
         S_rgb = s_r
         S_rgb_pair = s_rp
 
-    # 1) Syntax→Geometry T_range(lc)，For L5-1/L5-3（Document Step 2：vegetation veg_mean_h / water water_mean_h + Quality threshold + Separation Check）
+
     T_range_by_lc = build_T_range_from_stats(
         veg_means_by_lc,
         q_low=args.T_range_q_low,
@@ -1036,14 +928,14 @@ def build_l5_config(
         margin_separation=getattr(args, "margin_separation", 0.2),
     )
 
-    # 2) L5-4 ♪ The open ♪/Block height threshold (based on whole graph) mean_h Distribution）
+    # Estimate the OSP openness and shelter thresholds from chip mean heights.
     open_shelter_cfg = build_T_open_T_shelter(
         all_stats,
         q_open=args.T_open_q,
         q_shelter=args.T_shelter_q,
     )
 
-    # Steps 7：Water threshold using data-driven or CLI default
+
     water_cfg = {
         "P_water_hard": args.P_water_hard,
         "P_water_trap": args.P_water_trap,
@@ -1055,7 +947,7 @@ def build_l5_config(
         _, _, _, _, w_cfg, _ = water_result
         water_cfg = dict(w_cfg)
 
-    # 3) Writing Configuration
+
     config = {
         "meta": {
             "source_files_csv": str(args.files_csv.resolve()),
@@ -1081,18 +973,18 @@ def build_l5_config(
             "S_rgb": S_rgb,
         },
         "L5_2": {
-            # Active mitometric ratio
+            # Valid pixel fractions.
             "valid_frac_rgb": args.valid_frac_rgb,
             "valid_frac_chm": args.valid_frac_chm,
-            # swapped CHM Global statistics are approaching constraints.
+            # Global height tolerances for swapped CHM candidates.
             "epsilon_mean": args.epsilon_mean,
             "epsilon_p95": args.epsilon_p95,
-            # Multiscale Score Settings
+            # Multiscale alignment parameters.
             "align_scales": args.align_scales,
             "P_win": args.l5_2_P_win,
             "delta_align": args.delta_align,
             "A_min": args.A_min,
-            # Alignment to achieve position of detail by L5-2 Build the Foot Decision
+
             "align_score_impl": {
                 "structure_extractor": args.align_structure_extractor,
                 "correlation_type": args.align_corr_type,
@@ -1123,7 +1015,7 @@ def build_l5_config(
                 "n_samples": open_shelter_cfg["n_samples"],
             },
             "water": water_cfg,
-            # L5-4 Decentralization: currently used“First, we’ll be doing it together.”...to achieve the idea of 1.0
+
             "score_weights": {
                 "a": args.weight_a,
                 "b": args.weight_b,
@@ -1154,13 +1046,13 @@ def build_l5_config(
                     "comparison_operator": ">",
                     "linspace_includes_end": True,
                 },
-                "note": "T_range Only forest/shrubland/water Category III: Vegetation Category veg_mean_h、Water bodies water_mean_h，Quality threshold N_min/p_min(lc)，water Use Q50–Q95 Check with separation。",
+                "note": "Height ranges use vegetation or water masks with minimum support checks.",
             },
             "step3_K_T_P_HIGH_P_LOW": {
                 "K_T": args.K_T,
                 "P_HIGH": args.P_HIGH,
                 "P_LOW": args.P_LOW,
-                "note": "setting by document recommended value; script is incomplete L5-3 , so do not do full data drivers here. geo_score Further distribution check ambiguous Rate and Production, in L5-3 Entries in the configuration or follow-up process。",
+                "note": "These CMD settings use the legacy L5_3 key. See the frozen parameters for the released task.",
             },
             "step4_delta_in_out": _diagnostics_step4(delta_in, delta_out, delta_result),
             "step5_S_rgb_S_rgb_pair": _diagnostics_step5(S_rgb, S_rgb_pair, s_rgb_result),
@@ -1177,7 +1069,7 @@ def build_l5_config(
                     "structure_extractor": args.align_structure_extractor,
                     "correlation_type": args.align_corr_type,
                 },
-                "note": "Current recommended value for document。ε_mean/ε_p95 and align_score Relevant threshold values need to be: L5-2 Combining in the typographic script align_score Distribution and swapped Number of candidates improved and the script remained intact。",
+                "note": "Cross-modal alignment settings for the L4 builder.",
             },
             "step7_water_thresholds": _diagnostics_step7(water_cfg, water_result),
             "step8_L5_4_geometry_and_scores": {
@@ -1189,7 +1081,7 @@ def build_l5_config(
                 "T_open_T_shelter": open_shelter_cfg,
                 "score_weights": {"a": args.weight_a, "b": args.weight_b, "c": args.weight_c, "d": args.weight_d, "e": args.weight_e},
                 "stability": {"P_win": args.l5_4_P_win, "delta_score": args.delta_score},
-                "note": "r_in/R_out/K_R/M_sep and P_win、Δ_score、Weight a–e Suggesting values for documents；T_open/T_shelter Pressed mean_h Marks the number of places. The weighting is agreed upon as a right after the reclassification, if required, in the context of the title or the follow-up process。",
+                "note": "Site selection uses an interior disk and a surrounding ring.",
             },
         },
     }
@@ -1200,8 +1092,7 @@ def build_l5_config(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Based on CHM-NAIP Data with files.csv Statistics，"
-            "Delineation L5 Relevant parameters and output to configs/l5_config.jsonl。"
+            __doc__
         )
     )
     script_dir = Path(__file__).resolve().parent
@@ -1212,343 +1103,343 @@ def parse_args() -> argparse.Namespace:
         "--data_root",
         type=Path,
         default=default_data_root,
-        help=f"Data Root Directory (Default)：{default_data_root}）",
+        help="Base directory for source imagery and annotations.",
     )
     parser.add_argument(
         "--files_csv",
         type=Path,
         default=default_files_csv,
-        help=f"files.csv Path (Default)：{default_files_csv}）",
+        help="CSV catalogue of source pairs.",
     )
     parser.add_argument(
         "--max_rows",
         type=int,
         default=None,
-        help="Maximum use files.csv How many lines of samples are counted (default: all)）。",
+        help="Limit the number of catalogue entries used for calibration.",
     )
     parser.add_argument(
         "--output",
         type=Path,
         default=script_dir.parent / "configs/l5_config.jsonl",
-        help="Output parameter file (default: configs/l5_config.jsonl).",
+        help="Output path.",
     )
 
-    # Step 2：High statistical and quality thresholds within the category
+
     parser.add_argument(
         "--ndvi_thresh_veg",
         type=float,
         default=0.2,
-        help="vegetation pixels NDVI > t_veg（default 0.2）。",
+        help="Minimum NDVI for the vegetation mask.",
     )
     parser.add_argument(
         "--min_veg_frac",
         type=float,
         default=0.05,
-        help="Minimum vegetation cover |M|/|M_valid|（default 0.05）。",
+        help="Minimum vegetation fraction.",
     )
     parser.add_argument(
         "--N_min",
         type=int,
         default=100,
-        help="Class internal image size lower limit |M|>=N_min（default 100）。",
+        help="Minimum mask support in pixels.",
     )
     parser.add_argument(
         "--p_min_water",
         type=float,
         default=0.05,
-        help="Minimum coverage of water bodies (default) 0.05）。",
+        help="Minimum support fraction for water pixels.",
     )
     parser.add_argument(
         "--t_ndwi_water",
         type=float,
         default=0.2,
-        help="Water mask NDWI > t_ndwi_water（default 0.2）。",
+        help="NDWI threshold for the water mask.",
     )
     parser.add_argument(
         "--t_ndvi_water",
         type=float,
         default=0.0,
-        help="Water mask NDVI < t_ndvi_water（default 0.0）。",
+        help="NDVI threshold for the water mask.",
     )
     parser.add_argument(
         "--t_nir_water",
         type=float,
         default=0.25,
-        help="Water mask NIR < t_nir_water（default 0.25）。",
+        help="NIR threshold for the water mask.",
     )
     parser.add_argument(
         "--t_tex_water",
         type=float,
         default=None,
-        help="Water mask local_std(gray,5)<t_tex；No texture without setting (default) None）。",
+        help="Texture cutoff for water detection.",
     )
 
-    # T_range Number of splits with water Specialized
+    # Class-specific quantiles for interval calibration.
     parser.add_argument(
         "--T_range_q_low",
         type=float,
         default=0.60,
-        help="Vegetation type T_range Lower Bits Q_low（default 0.60）。",
+        help="Lower quantile for the vegetation height interval.",
     )
     parser.add_argument(
         "--T_range_q_high",
         type=float,
         default=0.80,
-        help="Vegetation type T_range Top Scores Q_high（default 0.80）。",
+        help="Upper quantile for the vegetation height interval.",
     )
     parser.add_argument(
         "--T_range_q_low_water",
         type=float,
         default=0.50,
-        help="Water bodies Q_low（default 0.50）。",
+        help="Lower quantile for the water height interval.",
     )
     parser.add_argument(
         "--T_range_q_high_water",
         type=float,
         default=0.95,
-        help="Water bodies Q_high（default 0.95）。",
+        help="Upper quantile for the water height interval.",
     )
     parser.add_argument(
         "--w_min_water",
         type=float,
         default=0.2,
-        help="water T_range Minimum spatial width (m, default) 0.2）。",
+        help="Minimum interval width for water.",
     )
     parser.add_argument(
         "--T_high_water_cap",
         type=float,
         default=1.0,
-        help="water T_high Upper Threshold (m, default) 1.0）。",
+        help="Upper limit on the water interval.",
     )
     parser.add_argument(
         "--margin_separation",
         type=float,
         default=0.2,
-        help="Separation Check：T_high(water)+margin < T_low(shrubland)（Mimi, default 0.2）。",
+        help="Separation margin for height intervals.",
     )
 
-    # L5-1 / L5-3 Error tolerance mechanism
+    # Height margins for candidate selection.
     parser.add_argument(
         "--K_T",
         type=int,
         default=11,
-        help="Number of discrete samples from threshold range K_T（default 11）。",
+        help="Number of thresholds in the height grid.",
     )
     parser.add_argument(
         "--P_HIGH",
         type=float,
         default=0.8,
-        help="geo_score Awarded to a high-structured floor P_HIGH（default 0.8）。",
+        help="Lower score limit for the high-canopy group.",
     )
     parser.add_argument(
         "--P_LOW",
         type=float,
         default=0.2,
-        help="geo_score The upper limit for the lower structure. P_LOW（default 0.2）。",
+        help="Upper score limit for the low-canopy group.",
     )
     parser.add_argument(
         "--delta_in",
         type=float,
         default=0.5,
-        help="L5-1 Normal Border Base δ_in（default 0.5m）。",
+        help="Inner height margin in meters.",
     )
     parser.add_argument(
         "--delta_out",
         type=float,
         default=0.5,
-        help="L5-1 Negative Border Buffer δ_out（default 0.5m）。",
+        help="Outer height margin in meters.",
     )
     parser.add_argument(
         "--S_rgb",
         type=float,
         default=0.90,
-        help="L5-1 RGB Histogram cosine similarities threshold S_rgb（default 0.90）。",
+        help="Minimum visual similarity for SGF.",
     )
     parser.add_argument(
         "--S_rgb_pair",
         type=float,
         default=0.92,
-        help="L5-3 RGB Histogram cosine similarities threshold S_rgb_pair（default 0.92）。",
+        help="Similarity threshold for paired candidates.",
     )
 
-    # L5-2 Parameters (most of which are recommended for default values)）
+
     parser.add_argument(
         "--valid_frac_rgb",
         type=float,
         default=0.98,
-        help="L5-2 NAIP Effective monetic ratio threshold (default) 0.98）。",
+        help="Minimum valid RGB fraction.",
     )
     parser.add_argument(
         "--valid_frac_chm",
         type=float,
         default=0.98,
-        help="L5-2 CHM Effective monetic ratio threshold (default) 0.98）。",
+        help="Minimum valid CHM fraction.",
     )
     parser.add_argument(
         "--epsilon_mean",
         type=float,
         default=2.0,
-        help="L5-2 swapped Global average closes to threshold ε_mean（default 2.0m）。",
+        help="Mean height tolerance.",
     )
     parser.add_argument(
         "--epsilon_p95",
         type=float,
         default=5.0,
-        help="L5-2 swapped Global p95 Near threshold ε_p95（default 5.0m）。",
+        help="Height tolerance at the 95th percentile.",
     )
     parser.add_argument(
         "--align_scales",
         type=lambda s: [int(x) for x in s.split(",")],
         default="4,8,16",
-        help="L5-2 Multiscale assembly of fractions to be aligned S（Comma separated, default 4,8,16）。",
+        help="Scales used to compare spatial structure.",
     )
     parser.add_argument(
         "--l5_2_P_win",
         type=float,
         default=0.8,
-        help="L5-2 Aligning rate threshold P_win（default 0.8）。",
+        help="Win-rate parameter for cross-modal alignment.",
     )
     parser.add_argument(
         "--delta_align",
         type=float,
         default=0.12,
-        help="L5-2 Aligning score deviation threshold Δ_align（default 0.12）。",
+        help="Minimum alignment score separation.",
     )
     parser.add_argument(
         "--A_min",
         type=float,
         default=0.10,
-        help="L5-2 real Minimum alignment point threshold A_min（default 0.10）。",
+        help="Minimum alignment score.",
     )
     parser.add_argument(
         "--align_structure_extractor",
         type=str,
         default="gradient",
         choices=["gradient", "local_std"],
-        help="L5-2 Structure chart extraction in the fraction (default) gradient）。",
+        help="Structure extraction method.",
     )
     parser.add_argument(
         "--align_corr_type",
         type=str,
         default="spearman",
         choices=["spearman", "pearson"],
-        help="L5-2 Type of coefficient used for the score (default) spearman）。",
+        help="Correlation metric for alignment.",
     )
 
-    # L5-4 Geometry and threshold
+    # OSP geometry and thresholds use the legacy L5_4 key.
     parser.add_argument(
         "--T_open_q",
         type=float,
         default=0.20,
-        help='Pass. mean_h Distribution Settings T_open %%1 used (default) Q20）。',
+        help="Quantile for the open-area threshold.",
     )
     parser.add_argument(
         "--T_shelter_q",
         type=float,
         default=0.80,
-        help='Pass. mean_h Distribution Settings T_shelter %%1 used (default) Q80）。',
+        help="Quantile for the shelter threshold.",
     )
     parser.add_argument(
         "--r_in",
         type=int,
         default=45,
-        help="L5-4 Inner Circle Radius r_in（pixels, default 45）。",
+        help="Interior radius in pixels.",
     )
     parser.add_argument(
         "--R_out_min",
         type=int,
         default=70,
-        help="L5-4 The lower outer circle radius. R_out_min（pixels, default 70）。",
+        help="Smallest outer radius in pixels.",
     )
     parser.add_argument(
         "--R_out_max",
         type=int,
         default=95,
-        help="L5-4 The outer circle radius. R_out_max（pixels, default 95）。",
+        help="Largest outer radius in pixels.",
     )
     parser.add_argument(
         "--K_R",
         type=int,
         default=7,
-        help="L5-4 Number of samples taken from the outer circle radius K_R（default 7）。",
+        help="Number of sampled radii.",
     )
     parser.add_argument(
         "--M_sep",
         type=int,
         default=10,
-        help="L5-4 Minimum distance between candidates M_sep（pixels, default 10）。",
+        help="Spatial separation parameter.",
     )
     parser.add_argument(
         "--P_water_hard",
         type=float,
         default=0.9,
-        help="L5-4 Water hard bound threshold P_water_hard（default 0.9，Places）。",
+        help="Water fraction at which a candidate becomes ineligible.",
     )
     parser.add_argument(
         "--P_water_trap",
         type=float,
         default=0.3,
-        help="L5-4 Water trap sample threshold P_water_trap（default 0.3，Places）。",
+        help="Water trap threshold.",
     )
     parser.add_argument(
         "--P_water_ok",
         type=float,
         default=0.6,
-        help="L5-4 Water acceptable sample threshold P_water_ok（default 0.6，Places）。",
+        help="Maximum water fraction in the selected candidate.",
     )
     parser.add_argument(
         "--T_ndwi",
         type=lambda s: [float(x) for x in s.split(",")],
         default="0.2,0.25,0.3",
-        help="L5-4 NDWI Threshold Set T_ndwi（Comma separated, default 0.2,0.25,0.3，Places）。",
+        help="NDWI threshold for OSP.",
     )
     parser.add_argument(
         "--t_nir",
         type=float,
         default=0.1,
-        help="L5-4 NIR Brightness threshold value t_nir（default 0.1，Places）。",
+        help="NIR threshold for OSP.",
     )
     parser.add_argument(
         "--weight_a",
         type=float,
         default=1.0,
-        help="L5-4 Split weights a（default 1.0，Places, later unicoded for equal use）。",
+        help="Weight for OSP score term a.",
     )
     parser.add_argument(
         "--weight_b",
         type=float,
         default=1.0,
-        help="L5-4 Split weights b（default 1.0）。",
+        help="Weight for OSP score term b.",
     )
     parser.add_argument(
         "--weight_c",
         type=float,
         default=1.0,
-        help="L5-4 Split weights c（default 1.0）。",
+        help="Weight for OSP score term c.",
     )
     parser.add_argument(
         "--weight_d",
         type=float,
         default=1.0,
-        help="L5-4 Split weights d（default 1.0）。",
+        help="Weight for OSP score term d.",
     )
     parser.add_argument(
         "--weight_e",
         type=float,
         default=1.0,
-        help="L5-4 Split weights e（default 1.0）。",
+        help="Weight for OSP score term e.",
     )
     parser.add_argument(
         "--l5_4_P_win",
         type=float,
         default=0.8,
-        help="L5-4 ROI Rating of stability margin threshold P_win（default 0.8，Places）。",
+        help="Stored OSP win-rate parameter.",
     )
     parser.add_argument(
         "--delta_score",
         type=float,
         default=0.5,
-        help="L5-4 ROI Rating of the threshold for the stability differential Δ_score（default 0.5，Places）。",
+        help="Required structural score margin.",
     )
 
     # Controlled sampling parameters for data-driven steps
@@ -1556,52 +1447,52 @@ def parse_args() -> argparse.Namespace:
         "--max_delta_samples",
         type=int,
         default=200,
-        help="Steps 4 Overachievement mean_h Sample of margin chip Number (default) 200）。",
+        help="Maximum number of delta samples.",
     )
     parser.add_argument(
         "--max_rgb_random_pairs",
         type=int,
         default=500,
-        help="Steps 5 Randomly sample logarithms for similarities (default) 500）。",
+        help="Maximum number of rgb random pairs.",
     )
     parser.add_argument(
         "--max_rgb_same_class_pairs",
         type=int,
         default=500,
-        help="Steps 5 Same-same logarithm sample (default) 500）。",
+        help="Maximum number of rgb same class pairs.",
     )
     parser.add_argument(
         "--max_water_chips",
         type=int,
         default=100,
-        help="Steps 7 When searching for the surface grid water-dominant Max chip Number (default) 100）。",
+        help="Maximum number of water chips.",
     )
     parser.add_argument(
         "--max_nonwater_chips",
         type=int,
         default=300,
-        help="Steps 7 When searching for the surface grid non-water Max chip Number (default) 300）。",
+        help="Maximum number of nonwater chips.",
     )
     parser.add_argument(
         "--max_rois_per_chip",
         type=int,
         default=15,
-        help="Steps 7 Every chip Random ROI Number (default) 15）。",
+        help="Maximum number of rois per chip.",
     )
     parser.add_argument(
         "--skip_step4",
         action="store_true",
-        help="Skip Step 4（δ Data Driver），Use CLI default delta_in/out。",
+        help="Skip margin estimation.",
     )
     parser.add_argument(
         "--skip_step5",
         action="store_true",
-        help="Skip Step 5（S_rgb Data Driver），Use CLI default。",
+        help="Skip RGB threshold estimation.",
     )
     parser.add_argument(
         "--skip_step7",
         action="store_true",
-        help="Skip Step 7（Water threshold data driver），Use CLI default。",
+        help="Skip water mask calibration.",
     )
 
     return parser.parse_args()
@@ -1620,7 +1511,7 @@ def main() -> None:
     if args.max_rows is not None:
         print(f"[calibrate_l5_params] Only before use {args.max_rows} And the sample is counting.", flush=True)
 
-    # 1) Press dominant land cover Summary CHM Statistical volume and output chip_rows For steps 4/5/7
+    # Summarize source measurements by dominant land-cover class.
     per_lc_stats, all_stats, veg_means_by_lc, chip_rows = collect_stats_by_land_cover(
         files_csv=args.files_csv,
         data_root=args.data_root,
@@ -1635,14 +1526,14 @@ def main() -> None:
         t_tex_water=args.t_tex_water,
     )
     if not all_stats:
-        raise SystemExit("♪ Can’t get from any ♪ CHM Check the data path and the number of the data files.csv。")
+        raise SystemExit("No usable CHM measurements. Check source paths and catalogue entries.")
 
-    # Step 1 Output
+
     mean_h_min = min(s.mean_h for s in all_stats)
     mean_h_max = max(s.mean_h for s in all_stats)
     p95_min = min(s.p95_h for s in all_stats)
     p95_max = max(s.p95_h for s in all_stats)
-    print("[Step 1] Offline statistics (data-driven)）", flush=True)
+    print("[Step 1] Estimate chip statistics", flush=True)
     print(
         f"  Number of valid samples={len(all_stats)}, chip_rows={len(chip_rows)}, land_cover Category={len(per_lc_stats)}",
         flush=True,
@@ -1655,23 +1546,23 @@ def main() -> None:
         n_veg = len(veg_means_by_lc.get(lc, []))
         print(f"  {lc}: n_chips={len(stats_list)}, n_veg_mean={n_veg}", flush=True)
 
-    # Steps 4：Overachievement mean_h Difference → Recommendations δ
+
     delta_result = None
     if chip_rows and not getattr(args, "skip_step4", False):
-        print("[Step 4] δ_in/δ_out Mark (data driver)）...", flush=True)
+        print("[Step 4] Estimate height margins", flush=True)
         recommended, deltas, diag = compute_delta_recommendation(
             chip_rows, max_samples=args.max_delta_samples
         )
         delta_result = (recommended, deltas, diag)
         print(f"  Recommendations δ (P95)={recommended:.4f} m, n_deltas={len(deltas)}", flush=True)
     else:
-        print("[Step 4] δ_in/δ_out Use default parameters", flush=True)
+        print("[Step 4] Estimate height margins", flush=True)
         print(f"  delta_in={args.delta_in}, delta_out={args.delta_out}", flush=True)
 
-    # Steps 5：RGB Histogram Similarity → S_rgb / S_rgb_pair
+
     s_rgb_result = None
     if chip_rows and not getattr(args, "skip_step5", False):
-        print("[Step 5] S_rgb/S_rgb_pair Mark (data driver)）...", flush=True)
+        print("[Step 5] Compute visual similarity thresholds", flush=True)
         s_r, s_rp, diag = compute_s_rgb_from_histograms(
             chip_rows,
             max_random_pairs=args.max_rgb_random_pairs,
@@ -1680,13 +1571,13 @@ def main() -> None:
         s_rgb_result = (s_r, s_rp, diag)
         print(f"  S_rgb={s_r:.3f}, S_rgb_pair={s_rp:.3f}", flush=True)
     else:
-        print("[Step 5] S_rgb/S_rgb_pair Use default parameters", flush=True)
+        print("[Step 5] Compute visual similarity thresholds", flush=True)
         print(f"  S_rgb={args.S_rgb}, S_rgb_pair={args.S_rgb_pair}", flush=True)
 
-    # Steps 7：NDWI+NIR Grid Search and P_water_*
+
     water_result = None
     if chip_rows and not getattr(args, "skip_step7", False):
-        print("[Step 7] Water threshold typologies (data drivers)）...", flush=True)
+        print("[Step 7] Calibrate the water mask", flush=True)
         water_result = compute_water_thresholds_from_grid(
             chip_rows,
             r_in=args.r_in,
@@ -1701,14 +1592,14 @@ def main() -> None:
             flush=True,
         )
     else:
-        print("[Step 7] Water threshold using default parameters", flush=True)
+        print("[Step 7] Calibrate the water mask", flush=True)
         print(
             f"  T_ndwi={args.T_ndwi}, t_nir={args.t_nir}, "
             f"P_water_ok={args.P_water_ok}, P_water_hard={args.P_water_hard}, P_water_trap={args.P_water_trap}",
             flush=True,
         )
 
-    # 2) Build Configuration
+
     config = build_l5_config(
         per_lc_stats,
         all_stats,
@@ -1719,9 +1610,9 @@ def main() -> None:
         water_result=water_result,
     )
 
-    # Steps 2/3/4/5/6/7/8 Final use of value summary output
+
     tr = config["L5_1"].get("T_range") or {}
-    print("[Step 2] T_range(lc)（Data Driver，veg_mean_h Fractional）", flush=True)
+    print("[Step 2] Estimate class height intervals", flush=True)
     for lc, v in sorted(tr.items()):
         if isinstance(v, dict) and "T_low" in v:
             print(f"  {lc}: T_low={v['T_low']}, T_high={v['T_high']}, n={v.get('n_samples', '')}", flush=True)
@@ -1739,10 +1630,10 @@ def main() -> None:
     )
 
     g = config["global"]
-    print("[Step 3] K_T, P_HIGH, P_LOW（Default parameters）", flush=True)
+    print("[Step 3] Set canopy thresholds", flush=True)
     print(f"  K_T={g['K_T']}, P_HIGH={g['P_HIGH']}, P_LOW={g['P_LOW']}", flush=True)
 
-    print("[Step 6] L5-2 Threshold (default parameter)）", flush=True)
+    print("[Step 6] Set cross-modal matching parameters", flush=True)
     l52 = config["L5_2"]
     print(
         f"  valid_frac_rgb={l52['valid_frac_rgb']}, valid_frac_chm={l52['valid_frac_chm']}, "
@@ -1755,7 +1646,7 @@ def main() -> None:
     )
 
     l54 = config["L5_4"]
-    print("[Step 8] L5-4 Radius、T_open/T_shelter、Weight（T_open/T_shelter Data driver, remaining default）", flush=True)
+    print("[Step 8] Configure OSP radii, thresholds and weights", flush=True)
     print(
         f"  r_in={l54['r_in']}, R_out=[{l54['R_out_min']},{l54['R_out_max']}], K_R={l54['K_R']}, M_sep={l54['M_sep']}",
         flush=True,
@@ -1764,7 +1655,7 @@ def main() -> None:
     print(f"  score_weights a–e={list(l54['score_weights'].values())}", flush=True)
     print(f"  stability: P_win={l54['stability']['P_win']}, delta_score={l54['stability']['delta_score']}", flush=True)
 
-    # 3) By JSON Formatting (multiline indentation, easy to read and read) diff）
+
     out_path: Path = args.output
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as f:
@@ -1776,4 +1667,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +16,6 @@ REPO = Path(__file__).resolve().parents[2]
 OUTROOT = REPO / "outputs/statistical_analysis"
 TAG = re.compile(r"<\s*answer\s*>(.*?)</\s*answer\s*>", re.I | re.S)
 FAIL = {"api_error", "run_error", "inference_error", "exception", "timeout"}
-KNOWN_CONFIG = {"Raw", "Oracle", "RGB-only", "Canonical", "Separate", "Baseline", "Flip", "Placebo", "Tool", "LegacyTool"}
 
 
 def sha(path):
@@ -137,7 +136,7 @@ ALIASES={
     "L3-2":{"rising":"A","increasing":"A","declining":"B","decreasing":"B","no clear change":"C","no clear trend":"C"},
     "L4-3":{"left":"A","right":"B","left chm":"A","right chm":"B"},
     "L5-2":{"up":"A","upper":"A","top":"A","above":"A","low":"B","lower":"B","bottom":"B","below":"B",
-            "Go! Go!":"A","Up":"A","Down":"B","Bottom":"B"},
+            },
 }
 for kind in ("L3-1","L3-3","L5-1"):
     ALIASES[kind]=ALIASES["L2-3"]

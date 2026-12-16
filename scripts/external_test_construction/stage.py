@@ -1,4 +1,4 @@
-"""Generate bounded candidate pools using frozen WildBench task builders."""
+"""Stage candidate pools for the independent test set using the frozen task builders."""
 import argparse
 import contextlib
 from collections import Counter

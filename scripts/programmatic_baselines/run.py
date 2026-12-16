@@ -1,4 +1,4 @@
-"""Run one frozen AE-4 method in the selected split. Records are per question."""
+"""Run one frozen method in the selected split. Records are per question."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sys
 import time
 from urllib.request import ProxyHandler, build_opener
 

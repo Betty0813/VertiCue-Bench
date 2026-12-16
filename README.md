@@ -92,6 +92,12 @@ The shared Raw and Tool-once system text is in
 system text, task inputs, tool schema, or Oracle evidence. It also links
 the SP-CHM and PGU-Check workflows and the native-model prompt sources.
 
+## Verify the main L5 references
+
+After installing the data, run `python scripts/verify_final_gt.py --output outputs/verified_l5.csv`.
+This checks the decisions for 100 SGF, 95 CMD and 76 OSP questions against the released references.
+See the [construction guide](docs/construction.md#released-references-and-candidate-generation) for the spatial measurements and reviewed labels.
+
 ## Evaluation
 
 Start the model service or configure the API for the chosen backend. Set the
@@ -113,6 +119,12 @@ python eval/evaluate.py --backend local --mode raw --input "$PWD/eval/eval_data/
   --model Qwen/Qwen3.5-9B --image_field previews \
   --num_samples 1 --workers 1 --output "$PWD/outputs/raw"
 ```
+
+Omit `--num_samples 1` for a complete run. The example writes records below
+`outputs/raw/Qwen/Qwen3.5-9B/`. Use a different output root for each
+condition, such as `outputs/tool` and `outputs/oracle`. Keep all records
+from the same run together. The [analysis guide](docs/evaluation.md#statistical-analysis)
+explains final scoring, source-scene uncertainty, L5 errors and regional results.
 
 Use the same entry with `--mode oracle` and `eval/eval_data/VertiCueBench/oracle/`, or
 `--mode rgb-only` and `eval/eval_data/VertiCueBench/rgb_only/`. Use `--mode tool` for one CHM
@@ -138,7 +150,10 @@ CHM–NAIP pairs. [`scripts/build_wildbench_qa.py`](scripts/build_wildbench_qa.p
 uses the [question templates](configs/wildbench_qa_templates.json) to turn task
 GT into QA. Threshold selection is implemented in `scripts/analyze_bins_and_thresholds.py`
 and `scripts/calibrate_l5_params.py`. The
-[fixed L5 parameters](configs/l5_config.jsonl) are provided for reconstruction.
+[fixed L5 parameters](configs/l5_config.jsonl) document the construction rules.
+Use the released question IDs and reference records for exact evaluation.
+The [construction guide](docs/construction.md) distinguishes the released
+records from newly sampled candidates.
 
 ![Data preprocessing, ground-truth construction, and quality control](docs/figures/fig2_pipeline.png)
 
@@ -170,7 +185,7 @@ the other datasets. Counterfactual variants use their own numeric CHM assets.
 
 ## Code
 
-| Reviewer topic | Implementation and instructions |
+| Topic | Implementation and instructions |
 |---|---|
 | Task Generation | [Task Generation](docs/construction.md#task-generation) |
 | Threshold Selection | [Threshold Selection](docs/construction.md#threshold-selection) |

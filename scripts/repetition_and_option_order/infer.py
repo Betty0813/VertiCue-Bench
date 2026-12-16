@@ -1,4 +1,4 @@
-"""Reuse the local Raw evaluator and apply AE-3 option-aware offline scoring."""
+"""Reuse the local Raw evaluator and apply option-aware offline scoring."""
 from __future__ import annotations
 
 import argparse
@@ -116,7 +116,7 @@ def evaluate(out, name):
     port = os.environ.get("AE3_PORT", "23888")
     base_url = os.environ.setdefault("LOCAL_BASE_URL", f"http://127.0.0.1:{port}/v1")
     if urlparse(base_url).hostname != "127.0.0.1":
-        raise ValueError("AE-3 Raw evaluation requires a loopback LOCAL_BASE_URL")
+        raise ValueError("Raw evaluation requires a loopback LOCAL_BASE_URL")
     sys.path.insert(0, str(EVAL))
     evaluator = importlib.import_module("evaluate")
     smoke = name.startswith("smoke_")

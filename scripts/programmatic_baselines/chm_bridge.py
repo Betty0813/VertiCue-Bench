@@ -1,4 +1,4 @@
-"""Host-only access to the existing WildBench CHM functions, scoped to one item."""
+"""Provide host-side access to the registered CHM measurements for the current question."""
 
 import json
 import math
@@ -31,7 +31,7 @@ def _project_tools():
     import chm_tool
 
     if not all(name in original._TOOL_FUNCTIONS for name in PARAMS):
-        raise RuntimeError("WildBench CHM tools are unavailable; check rasterio/scipy and the eval path")
+        raise RuntimeError("VertiCue-Bench CHM tools are unavailable; check rasterio/scipy and the eval path")
     return original, chm_tool
 
 
@@ -57,7 +57,7 @@ class Broker:
 
     def __init__(self, qid, budget=12):
         if not re.fullmatch(r"l[1-5]_[1-4]_[0-9]+", qid):
-            raise ValueError("Unknown WildBench question ID format")
+            raise ValueError("Unknown VertiCue-Bench question ID format")
         if type(budget) is not int or budget <= 0:
             raise ValueError("Expected positive integer measurement budget")
         self.qid = qid

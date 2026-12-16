@@ -1,12 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Multi-Trouble Preview Export: To Standard RGB|CHM|Colour strips Undo puzzles
-- multi_image/rgb：Left only RGB + Right-column blank colour bar (deleting the original middle column; width of canvas in column width, matching the left and right column with the same width of pixels in the original three-column layouts)）
-- multi_image/chm：Central Column CHM + Right colour bar (remove the left-bar blank; keep the column wide with the same）
-
-For gt_l1–gt_l5 Build Script Reuse。
-"""
+"""Prepare separate RGB and CHM views for the image-layout comparison."""
 
 from __future__ import annotations
 
@@ -22,36 +16,33 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
 
-# multi_image Export pairs（rgb/ and chm/）Same as you. figsize + Same savefig dpi，and disable bbox_inches="tight"，
-# Otherwise... tight Cropping by content will cause two images of inconsistent sizes。
+
 MULTI_IMAGE_SAVE_DPI = 160
 
-# Original 3nd Row width_ratios [1, 1, 0.06]，Remove one column and then output into two columns. [1, 0.06]。
-# Will figure Width times (1+0.06)/(2+0.06)，Ambassador「Main Column」and「Colour Bar」Matches the corresponding columns in pixels with the original three columns。
+
 _SUM_3COL = 1.0 + 1.0 + 0.06
 _SUM_MAIN_CBAR = 1.0 + 0.06
 FIG_W_SCALE_2COL_FROM_3COL = _SUM_MAIN_CBAR / _SUM_3COL
-# Four columns. [1,1,1,0.06] → rgb Keep the first column+Last Column
+
 _SUM_4COL = 1.0 + 1.0 + 1.0 + 0.06
 FIG_W_SCALE_RGB_FROM_4COL = _SUM_MAIN_CBAR / _SUM_4COL
 FIG_W_SCALE_CHM_3MID_FROM_4COL = (1.0 + 1.0 + 0.06) / _SUM_4COL
 
-# Compared to previous left=0.02/right=0.98：Left white side slightly reduced, right side left more blank, avoid CHM Colour scale and labels are scalded。
-# subplots_adjust It’s... top is the border on the sub-chart（0~1，Downward.）；top The smaller the higher the whiter, the better not to turn down.。
+
 MULTI_SUBPLOT_LEFT = 0.006
 MULTI_SUBPLOT_RIGHT = 0.90
 MULTI_SUBPLOT_TOP = 0.92
 MULTI_SUBPLOT_BOTTOM = 0.05
-# L5-2 High-level map: White for right; Left-right MULTI_SUBPLOT_LEFT_L52 Control (including) up/low Mark）
+
 MULTI_SUBPLOT_RIGHT_TALL = 0.91
-# top The bigger the sub-charter, the closer the area, the less white it is. bottom Cooperation）
+
 MULTI_SUBPLOT_TOP_TALL = 0.97
 MULTI_SUBPLOT_BOTTOM_TALL = 0.03
-# L5-2：RGB/CHM Both outmarks on the left column up/low，A little bit more left to leave the white to avoid a word-off.
+
 MULTI_SUBPLOT_LEFT_L52 = 0.1
-# L5-2 multi_image：Painting height (inches)），less than original 11 To compress output PNG Height
+
 L5_2_FIG_HEIGHT_IN = 9.0
-# L4-3：narrow the upper-down white edge; slightly larger left，Shift the main content area to the right and balance the right white (with general MULTI_SUBPLOT_* Distinction）
+
 MULTI_SUBPLOT_L43_LEFT = 0.045
 MULTI_SUBPLOT_L43_RIGHT = 0.90
 MULTI_SUBPLOT_L43_TOP = 0.97
@@ -59,7 +50,7 @@ MULTI_SUBPLOT_L43_BOTTOM = 0.03
 
 
 def _save_multi_figure(fig: plt.Figure, path: Path) -> None:
-    """The whole canvas is fixed. DPI The grid is made, and it’s made to match the layout. PNG Wide-Helpixel Consistency。"""
+
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(
         path,
@@ -71,7 +62,7 @@ def _save_multi_figure(fig: plt.Figure, path: Path) -> None:
 
 
 def _pad_rgba_image_right_bottom(img: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
-    """To the right (and, if necessary, bottom) to make target same as height; for L4-3 rgb and chm It’s a pair of sizes.。"""
+
     h, w = img.shape[:2]
     pad_h = max(0, target_h - h)
     pad_w = max(0, target_w - w)
@@ -119,10 +110,7 @@ def save_multi_rgb_chm_3col(
     draw_rgb_extra: Optional[Callable[[plt.Axes], None]] = None,
     draw_chm_extra: Optional[Callable[[plt.Axes], None]] = None,
 ) -> None:
-    """
-    Two columns. [1, 0.06]：rgb To Left Column RGB + Right white bar (no middle column)）；
-    chm is a middle column CHM + Right bar (no original left column blank)）。fig Width relative to original 11in Zoom by column retention relationship。
-    """
+
     out_rgb.parent.mkdir(parents=True, exist_ok=True)
     out_chm.parent.mkdir(parents=True, exist_ok=True)
 
@@ -133,7 +121,7 @@ def save_multi_rgb_chm_3col(
         gridspec_kw={"width_ratios": [1.0, 0.06], "wspace": 0.05},
     )
 
-    # --- RGB：Left RGB + Right white strip (no middle column)）
+
     fig1, axs1 = plt.subplots(1, 2, **kw2)
     ax_r, ax_cb = axs1
     ax_r.imshow(np.clip(rgb_aligned, 0, 1))
@@ -153,7 +141,7 @@ def save_multi_rgb_chm_3col(
     _save_multi_figure(fig1, out_rgb)
     plt.close(fig1)
 
-    # --- CHM：Medium CHM + Right bar (no left column blank)）
+
     fig2, axs2 = plt.subplots(1, 2, **kw2)
     ax_c, ax_cb2 = axs2
     im = ax_c.imshow(chm_m, vmin=vmin, vmax=vmax, cmap=cmap)
@@ -186,8 +174,7 @@ def save_multi_l4_3_rgb_chm(
     out_chm: Path,
     title_fs: int = 12,
 ) -> None:
-    """L4-3：Four columns. RGB|CHM|CHM|Colour strips → rgb Side RGB|White strip.；chm Side Left|Right|Colour strips。
-    rgb You know, you just push the narrow canvas and then you press it. chm Chart sizes to the right (and, if necessary, bottom) to fill the white edges to make rgb/chm PNG Pixels are co-ordinated.。"""
+
     out_rgb.parent.mkdir(parents=True, exist_ok=True)
     out_chm.parent.mkdir(parents=True, exist_ok=True)
     w_rgb = 13.0 * FIG_W_SCALE_RGB_FROM_4COL
@@ -266,7 +253,7 @@ def save_multi_l4_3_rgb_chm(
     _save_multi_figure(fig2, out_chm)
     plt.close(fig2)
 
-    # rgb Brusher: press chm Output pixel sizes to fill the white edge on the right (and, if necessary, bottom) side to pairs of files
+    # Match the dimensions of the RGB and CHM outputs.
     rgb_arr = mpimg.imread(str(tmp_rgb))
     chm_arr = mpimg.imread(str(out_chm))
     th, tw = chm_arr.shape[:2]
@@ -292,7 +279,7 @@ def save_multi_l5_2_rgb_chm(
     show_colorbar: bool,
     title_fs: int = 12,
 ) -> None:
-    """L5-2：2×2 Grid (deleting middle column blanks)），RGB Row 2 + Colour strips；CHM Row 2 + Colourbar (deleting left blank bar)）。"""
+
     out_rgb.parent.mkdir(parents=True, exist_ok=True)
     out_chm.parent.mkdir(parents=True, exist_ok=True)
 
@@ -358,7 +345,7 @@ def save_multi_l4_1_rgb_chm(
     out_chm: Path,
     title_fs: int = 12,
 ) -> None:
-    """L4-1：RGB+ROI | White strip.；query Painting | Colour bar (all remove the original blank bar)）。"""
+
     out_rgb.parent.mkdir(parents=True, exist_ok=True)
     out_chm.parent.mkdir(parents=True, exist_ok=True)
     w2 = 11.0 * FIG_W_SCALE_2COL_FROM_3COL
@@ -427,7 +414,7 @@ def save_multi_l4_2_rgb_chm(
     out_chm: Path,
     title_fs: int = 12,
 ) -> None:
-    """L4-2：RGB+ROI-A | White strip.；mosaic Painting+A/B/C/D | Colour bar (all remove the original blank bar)）。"""
+
     out_rgb.parent.mkdir(parents=True, exist_ok=True)
     out_chm.parent.mkdir(parents=True, exist_ok=True)
     w2 = 11.0 * FIG_W_SCALE_2COL_FROM_3COL
@@ -507,7 +494,7 @@ def save_multi_l5_1_rgb_chm(
     title_fs: int = 12,
     show_colorbar: bool = True,
 ) -> None:
-    """L5-1：and render_preview_l5_1 Same as in the same subject RGB mosaic / CHM mosaic Split (delete blank columns)）。"""
+
     out_rgb.parent.mkdir(parents=True, exist_ok=True)
     out_chm.parent.mkdir(parents=True, exist_ok=True)
     w2 = 11.0 * FIG_W_SCALE_2COL_FROM_3COL

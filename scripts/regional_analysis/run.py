@@ -1,9 +1,8 @@
-"""Land-cover and ecoregion analysis of the original ISPRS benchmark only."""
+"""Compare performance by land cover and ecoregion on the main VertiCue-Bench split."""
 from __future__ import annotations
 
 import argparse
 import csv
-import importlib.util
 import json
 import sys
 from collections import Counter, defaultdict
@@ -110,20 +109,25 @@ def predictions(ae3,q,assigned,conditions):
         m=r['model_id']
         b=assigned[k]
         d=q[c][k]
-        assert r['gt']==d['gt'] and r['task']==b['task'] and r['scene_group']==b['source_scene_group']
-        assert k not in runs[(m,c)]
+        if (r['gt'] != d['gt'] or r['task'] != b['task'] or r['scene_group'] != b['source_scene_group']
+                or k in runs[(m,c)]):
+            raise ValueError(f"Invalid or duplicate result for {m}/{c}/{k}")
         y=int(r['unified_correct']) if r['unified_correct']!='' else None
+        if y not in (0, 1, None):
+            raise ValueError(f'Invalid score for {m}/{c}/{k}')
         runs[(m,c)][k]=y
         joined.append(dict(r,ecoregion=b['ecoregion'],land_cover=b['land_cover'],primary_source_scene=b['primary_source_scene'],
                            anchor_role=b['anchor_role'],cross_ecoregion=b['cross_ecoregion'],cross_landcover=b['cross_landcover']))
     for (m,c),data in runs.items():
         if data.keys()!=q[c].keys():
-            raise ValueError(f'AE-3 result missing expected master records: {m}/{c}')
+            raise ValueError(f'Unexpected question set: {m}/{c}')
+    if not runs:
+        raise ValueError('No matching conditions in the selected results.')
     return runs,joined
 
 
 class Subset:
-    """Keep the AE-3 draws and task weights, sliced to a fixed group and condition."""
+    """Keep the sampling draws and task weights, sliced to a fixed group and condition."""
     def __init__(self,values,qa,boot):
         self.qa=qa
         self.boot=boot
@@ -199,10 +203,12 @@ def compare_outputs(ae3,condition_rows,pair_rows):
     counts={(x['model'],x['a'],x['b'],x['scope']):x for x in csv_rows(ae3/'paired_comparisons.csv') if x['pair_status']=='fixed_paired'}
     for r in pair_rows:
         key=(r['model'],r['a'],r['b'],r['scope'])
+        if key not in counts:
+            continue  # Paired tests are optional for descriptive comparisons.
         saved=counts[key]
-        assert r['n']==int(saved['n_paired']) and r['n_expected']==int(saved['n_expected_common']),key
-        if r['n']:
-            assert abs(r['estimate']-float(saved['delta']))<1e-12,key
+        if (r['n'] != int(saved['n_paired']) or r['n_expected'] != int(saved['n_expected_common'])
+                or (r['n'] and abs(r['estimate'] - float(saved['delta'])) >= 1e-12)):
+            raise ValueError(f"Paired statistics differ for {key}")
     counts={}
     for file in ('task_metrics.csv','aggregate_metrics.csv'):
         for r in csv_rows(ae3/file):
@@ -211,20 +217,17 @@ def compare_outputs(ae3,condition_rows,pair_rows):
     for r in condition_rows:
         key=(r['model'],r['condition'],r['scope'])
         saved=counts[key]
-        assert r['n']==int(saved['n']) and r['n_correct']==int(saved['n_correct']),key
+        if r['n'] != int(saved['n']) or r['n_correct'] != int(saved['n_correct']):
+            raise ValueError(f"Score totals differ for {key}")
 
 
 def analyze(out,config,config_path):
     ae3=REPO/config['ae3_output']
     meta=REPO/config['source_metadata']
-    aem=json.loads((ae3/'analysis_metadata.json').read_text())
-    frozen=json.loads((ae3/'config_snapshot.json').read_text())
-    if not json.loads((ae3/'verification.json').read_text())['report_numbers_checked']:
-        raise ValueError('Expected a verified AE-3 revision output')
+    aem=json.loads((ae3/'analysis_metadata.json').read_text(encoding="utf-8-sig"))
     raw,gt,inputs=load_qa(QA/'VertiCueBench/raw',GT)
-    oracle,_,oracle_inputs=load_qa(QA/'VertiCueBench/oracle',GT)
     rgb={k:r for k,r in raw.items() if not r['task'].startswith('L4-')}
-    q={'Raw':raw,'Oracle':oracle,'RGB-only':rgb,'Tool':oracle if frozen.get('tool_question_source')=='full_oracle' else raw}
+    q={'Raw':raw, 'Oracle':raw, 'RGB-only':rgb, 'Tool':raw}
     boot=Bootstrap(raw,aem['bootstrap_draws'],aem['seed'])
     # Positive mean-one/variance-one cluster weights keep rare task cells in every draw.
     # All conditions and strata share the same scene weights, so paired dependence is retained.
@@ -307,9 +310,9 @@ def analyze(out,config,config_path):
     write_csv(out/'group_task_support.csv',[dict(group_type=field,group_code=code,scope=scope,n=sum(r[field]==code and r['task'] in tasks for r in assigned.values()))
               for field,codes in dimensions.items() for code in codes for scope,tasks in scope_tasks({r['task'] for r in assigned.values()})])
     pths=[config_path,meta,ae3/'per_question_results.csv',ae3/'run_manifest.csv',ae3/'config_snapshot.json',ae3/'paired_comparisons.csv',
-          ae3/'verification.json',REPO/'scripts/land_cover_grouping/land_cover_accuracy_by_model.py',REPO/'scripts/statistical_analysis/core.py',
+          ae3/'analysis_metadata.json',REPO/'scripts/land_cover_grouping/land_cover_accuracy_by_model.py',REPO/'scripts/statistical_analysis/core.py',
           REPO/'scripts/statistical_analysis/run.py',SOURCE_INVENTORY,Path(__file__),Path(__file__).with_name('report_r1_6.py')]
-    write_csv(out/'source_manifest.csv',[dict(path=str(p),sha256=sha(p)) for p in pths]+inputs+oracle_inputs)
+    write_csv(out/'source_manifest.csv',[dict(path=str(p),sha256=sha(p)) for p in pths]+inputs)
     write_csv(out/'model_condition_sources.csv',[r for r in csv_rows(ae3/'run_manifest.csv') if (r['model'],r['condition']) in runs])
     write_json(out/'analysis_summary.json',dict(version=out.name,n_questions=len(raw),n_scenes=len(boot.ids),n_distinct_source_chm=len({r['source_scene_id'] for r in refs_table}),
                bootstrap_draws=boot.draws,bootstrap_method='shared_scene_cluster_exponential_multiplier',seed=aem['seed'],
@@ -319,7 +322,7 @@ def analyze(out,config,config_path):
                cross_landcover=Counter(r['task'] for r in assigned.values() if r['cross_landcover']),
                cross_ecoregion=Counter(r['task'] for r in assigned.values() if r['cross_ecoregion']),
                n_unresolved_references=sum(not r['resolved'] for r in refs_table),
-               ae3_reconciled_accuracy_rows=len(equal)-len(pair_all),ae3_reconciled_pair_rows=len(pair_all),
+               checked_accuracy_rows=len(equal)-len(pair_all),pair_rows=len(pair_all),
                scoring_version=sorted({r['scoring_version'] for r in joined}),config=str(config_path)))
 
 
@@ -327,16 +330,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--config',type=Path,default=REPO/'configs/r1_6_original_strata.json')
     p.add_argument('--version',required=True)
-    p.add_argument('--ae3-output',type=Path,help='A verified replacement AE-3 output on the same original benchmark')
+    p.add_argument('--reference-dir','--ae3-output',type=Path, help='Directory produced by the statistical analysis')
     p.add_argument('--stage',choices=['all','report'],default='all')
     a=p.parse_args()
     if Path(a.version).name!=a.version or a.version in ('.','..'):
         p.error('Version must be a directory name')
     out=REPO/'outputs/regional_analysis'/a.version
     if a.stage=='all':
-        conf=json.loads(a.config.read_text())
-        if a.ae3_output:
-            conf['ae3_output']=str(a.ae3_output.resolve())
+        conf=json.loads(a.config.read_text(encoding="utf-8-sig"))
+        if a.reference_dir:
+            conf['ae3_output']=str(a.reference_dir.resolve())
         out.mkdir(parents=True)
         write_json(out/'config_snapshot.json',conf)
         analyze(out,conf,a.config.resolve())

@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-gt_l4_build.py
+"""Generate cross-modal correspondence and consistency questions.
 
-According to tasks.md Medium L4 THREE MANDATE DEFINITIONS, FROM data/ Down CHM-NAIP Data generation GT And Preview。
-- General segment (matching discovery)、CHM/NAIP Read and match) gt_l1_build.py；Data only from 10-381/381 Read。
-- L4-1：RGB Rendering on whole picture 4 One. ROI Rectangle Box A/B/C/D，Here you go. 1 One. CHM Crop Blocks query，Ask which one? ROI It’s... CHM Mode and that query Best Match。
-- L4-2：RGB Rendering on whole picture 1 One. ROI-A，Right side. 4 One. CHM Crop Blocks A/B/C/D，Ask which one? CHM Crop blocks with ROI-A It’s... CHM Mode best matches。
-- L4-3：Counter-factal consistency（CHM swap）：Same RGB + Two. CHM（real/swapped），Ask which one is more consistent.（GT=real）；Parameters from configs/l5_config.jsonl It’s... L5_2 reading;out of only previews/（Do Not Output previews_1）。
-- L4-1/L4-2 It’s... GT All through L4 Matching score S_total(q, c)（docs/L4 Match fraction calculation.md）OK.；L4-3 Through Multiscale align_score Allow error confirmation。
-- _Other Organiser（L4-1/、L4-2/、L4-3/）、previews/、gt_l4_*.jsonl。
+L4-1 matches a CHM pattern to RGB regions. L4-2 matches an RGB region to
+CHM crops. L4-3 compares two CHMs for a fixed RGB view.
 """
 
 from __future__ import annotations
@@ -38,14 +32,14 @@ from gt_multi_image import save_multi_l4_1_rgb_chm, save_multi_l4_2_rgb_chm, sav
 
 CHM_NODATA = 65535
 
-# Uniform previews Output Size (Wide), High），and L1-L3 Consistency
+
 PREVIEW_TARGET_SIZE = (1755, 761)
-# Sample filter: lower limit of the matching score between the correct and sub-optimal entries
+# Minimum separation between the best and next-best matching scores.
 SCORE_MARGIN_MIN = 0.08
-# Tasks previews Subtitle（RGB/CHM）Uniform
+
 TITLE_FONTSIZE = 12
 
-# CHM Render Colour (through CLI Overwrite）
+
 DEFAULT_CMAP = "terrain"
 CMAP_CHOICES = ["terrain", "gray", "viridis", "turbo"]
 COLORBAR_MODE_CHOICES = {"normal", "blank", "tick_shift_plus2", "tick_scale_x1_5", "tick_scale_x2"}
@@ -58,11 +52,7 @@ ABLATION_CMAP_DIR_TO_NAME = {
 
 
 def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW_TARGET_SIZE) -> None:
-    """
-    Will preview PNG Normalize to fixed size：
-    - If height equals target、Height is the same but narrower in width: right and left symmetry padding（- Yes, sir.；
-    - Other cases (broader or higher)）：Scale Total target Dimensions。
-    """
+    """Normalize the rendered preview dimensions without changing the source raster."""
     tw, th = target_size
     img = mpimg.imread(out_path)
     if img.ndim == 2:
@@ -90,7 +80,7 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
         mpimg.imsave(out_path, out)
         return
 
-    # resize To target size
+
     zoom_y = th / max(h, 1)
     zoom_x = tw / max(w, 1)
     img_r = ndimage.zoom(img, (zoom_y, zoom_x, 1), order=1)
@@ -103,17 +93,17 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
         out = img_r
     mpimg.imsave(out_path, out)
 
-# Sample and Rendering-Related Constants (and L1/L2 Consistency margin constraints）
+
 EDGE_MARGIN = 28  # Minimum pixels from the edge of the image, ensuring rectangle frames and letters labels do not exceed boundaries
-ROI_SIZE = 64  # ROI / CHM Crop block edge length (pixels)），Promise. query Same size as the candidate block
+ROI_SIZE = 64
 NODATA_RATIO_MAX = 0.01  # ROI / Crop in Block NoData Upper limit of share
-# L4-1 Specialized: multiple ROI Allow for a more compact layout, as long as there is no overlap.；cluster Four radius control. ROI Close to each other, make sure. RGB The texture is as close as possible.
+
 MIN_GAP_L4_1 = ROI_SIZE // 2
 CLUSTER_RADIUS_L4_1 = ROI_SIZE * 2
 
 OPTION_KEYS = "ABCD"
 
-# L4 Matching the categories in the score tau Hyperparameter (reciprocal as required)）
+
 TAU_MEAN = 2.0
 TAU_STD = 1.0
 TAU_HIGH_FRAC = 0.2
@@ -123,16 +113,11 @@ TAU_HIGH_CTR = 0.35
 TAU_LOW_AREA = 0.15
 TAU_LOW_CTR = 0.35
 
-# Sample filter: lower limit of the matching score between the correct and sub-optimal entries
+# Minimum separation between the best and next-best matching scores.
 SCORE_MARGIN_MIN = 0.08
 
-# L4-3 and L5-2 Unanimously. CHM Dimensions (for) align_score And Preview）
+
 CHM_SIZE_L4_3 = 256
-
-
-# ---------------------------------------------------------------------------
-# L4-3：align_score（gradient + spearman，Multiscale）
-# ---------------------------------------------------------------------------
 
 
 def _downsample_mean(x: np.ndarray, factor: int) -> np.ndarray:
@@ -176,7 +161,7 @@ def align_score_gradient_spearman(
     valid: np.ndarray,
     scales: List[int],
 ) -> Tuple[float, List[float]]:
-    """Multiscale gradient–Spearman Aligning fractions (with L5-2 Normative consistency）。"""
+
     I = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]).astype(np.float32)
     gx = ndimage.sobel(I, axis=1, mode="nearest")
     gy = ndimage.sobel(I, axis=0, mode="nearest")
@@ -192,16 +177,11 @@ def align_score_gradient_spearman(
     return A, corrs
 
 
-# ---------------------------------------------------------------------------
-# Data loading and matching discovery (with L1/L2/L3 Same）
-# ---------------------------------------------------------------------------
-
-
 def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
-    """We’ve got a deal with the name. CHM/NAIP Match。"""
+    """Locate corresponding CHM and NAIP chips."""
     root = root.resolve()
     tif_files = sorted(root.rglob("*.tif"))
-    # Use only data/chm/10-381/381 and data/naip/10-381/381 Data（10-381/382 and 10-381/383 For use only L5）
+
     filtered: List[Path] = []
     for p in tif_files:
         rel = str(p.relative_to(root)).replace("\\", "/")
@@ -246,7 +226,7 @@ def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
 
 
 def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]:
-    """Read CHM，Returns the floating point array in the rice unit（NoData Yes. NaN）And already open dataset。"""
+    """Load CHM heights in meters using the raster validity information."""
     ds = rasterio.open(chm_path)
     arr = ds.read(1).astype(np.float32)
     chm_m = np.where(arr == CHM_NODATA, np.nan, arr / 100.0)
@@ -256,7 +236,7 @@ def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]
 def read_naip_warp_to_chm(
     naip_path: Path, chm_ds: rasterio.DatasetReader
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Will NAIP - Yes, sir. CHM Grid, back rgb [H,W,3]、valid [H,W]。"""
+    """Reproject the NAIP image onto the CHM grid before sampling."""
     with rasterio.open(naip_path) as nds:
         rgb = np.stack(
             [nds.read(1), nds.read(2), nds.read(3)], axis=0
@@ -294,7 +274,7 @@ def read_naip_warp_to_chm(
 
 
 def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
-    """According to CHM Display range for valid value calculations。"""
+    """Compute display bounds separately from the measurements used for scoring."""
     valid = np.isfinite(chm_m)
     if not np.any(valid):
         return 0.0, 1.0
@@ -307,7 +287,7 @@ def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
 
 
 def _format_tick_label(v: float) -> str:
-    """Format tic values into simple string (as much as possible to keep integer displays)）。"""
+
     if not np.isfinite(v):
         return ""
     vr = round(v)
@@ -317,18 +297,13 @@ def _format_tick_label(v: float) -> str:
 
 
 def _prepare_legend_dirs(out_dir: Path, enabled: bool = False) -> Optional[Dict[str, Path]]:
-    """Create as required legend2/legend3_1/legend3_2/legend3_3 Contents。"""
+
     if not enabled:
         return None
     legend_dirs = {name: out_dir / name for name in LEGEND_DIR_NAMES}
     for p in legend_dirs.values():
         p.mkdir(parents=True, exist_ok=True)
     return legend_dirs
-
-
-# ---------------------------------------------------------------------------
-# ROI / Crop blocks sampling (Rectangle Box, with L2 Logically similar）
-# ---------------------------------------------------------------------------
 
 
 def sample_roi_box(
@@ -339,7 +314,7 @@ def sample_roi_box(
     margin: int = EDGE_MARGIN,
     nodata_ratio_max: float = NODATA_RATIO_MAX,
 ) -> Optional[List[int]]:
-    """Sample one entirely inside the image、NoData Percentage below threshold ROI Box [c0, r0, c1, r1]。"""
+
     H, W = chm_m.shape
     if H < size + 2 * margin or W < size + 2 * margin:
         return None
@@ -362,10 +337,7 @@ def sample_roi_boxes(
     margin: int = EDGE_MARGIN,
     min_gap_between: int = 0,
 ) -> Optional[List[List[int]]]:
-    """
-    Sample n One without the other. ROI box, returns [box1, box2, ...]。
-    If min_gap_between > 0，Make at least the pixel spacing between two boxes to avoid rendering too close or overlapping。
-    """
+
     H, W = chm_m.shape
     boxes: List[List[int]] = []
     for _ in range(400):
@@ -378,7 +350,7 @@ def sample_roi_boxes(
         ok = True
         for b in boxes:
             bc0, br0, bc1, br1 = b
-            # Allow boundaries to cut, but not overlap
+
             if not (c1 <= bc0 or c0 >= bc1 or r1 <= br0 or r0 >= br1):
                 ok = False
                 break
@@ -394,7 +366,7 @@ def sample_roi_boxes(
 
 
 def crop_patch(chm_m: np.ndarray, box: List[int]) -> np.ndarray:
-    """Press [c0, r0, c1, r1] From CHM Crop patch。"""
+
     c0, r0, c1, r1 = box
     return chm_m[r0:r1, c0:c1].astype(np.float32)
 
@@ -405,12 +377,7 @@ def sample_l4_1_clustered_boxes(
     rng: random.Random,
     n: int = 4,
 ) -> Optional[List[List[int]]]:
-    """
-    Yes. L4-1 Samples are concentrated in several areas. ROI Box：
-    - Take a sample first. anchor ROI；
-    - The rest ROI Yes. anchor There must be a dithered radius around it, which guarantees no overlap and spares the edges.；
-    - That’s four. ROI It’s... RGB Textures are more likely to come from similar backgrounds, less. 2D Appearance differences。
-    """
+    """Sample separated candidate regions around an anchor for CHM-to-RGB matching."""
     H, W = chm_m.shape
     anchor = sample_roi_box(chm_m, valid_mask, rng, size=ROI_SIZE, margin=EDGE_MARGIN)
     if anchor is None:
@@ -426,7 +393,7 @@ def sample_l4_1_clustered_boxes(
         if valid_patch.sum() < (1 - NODATA_RATIO_MAX) * patch.size:
             return False
         for bc0, br0, bc1, br1 in others:
-            # No overlaps, no moderate proximity
+            # Enforce spacing between candidate boxes.
             if not (c1 <= bc0 or c0 >= bc1 or r1 <= br0 or r0 >= br1):
                 return False
         return True
@@ -435,12 +402,12 @@ def sample_l4_1_clustered_boxes(
     for _ in range(n - 1):
         success = False
         for _ in range(200):
-            # Yes. anchor Around CLUSTER_RADIUS_L4_1 Random shaking in range
+
             dx = rng.randint(-CLUSTER_RADIUS_L4_1, CLUSTER_RADIUS_L4_1)
             dy = rng.randint(-CLUSTER_RADIUS_L4_1, CLUSTER_RADIUS_L4_1)
             c0 = ac0 + dx
             r0 = ar0 + dy
-            # Guaranteed to be in the map and reserved EDGE_MARGIN
+
             c0 = max(EDGE_MARGIN, min(c0, W - EDGE_MARGIN - ROI_SIZE))
             r0 = max(EDGE_MARGIN, min(r0, H - EDGE_MARGIN - ROI_SIZE))
             c1, r1 = c0 + ROI_SIZE, r0 + ROI_SIZE
@@ -454,9 +421,7 @@ def sample_l4_1_clustered_boxes(
     return boxes
 
 
-# ---------------------------------------------------------------------------
-# L4 Match fraction calculation（docs/L4 Match fraction calculation.md）
-# ---------------------------------------------------------------------------
+# Compute the CHM matching score for the candidate regions.
 
 
 def _finite_values(x: np.ndarray) -> np.ndarray:
@@ -476,7 +441,7 @@ def _stats_features(x: np.ndarray) -> Tuple[float, float, float]:
     vals = _finite_values(x)
     mean = float(np.mean(vals))
     std = float(np.std(vals))
-    # High threshold：patch Internal P90
+
     Th = float(np.percentile(vals, 90))
     high_frac = float(np.mean(vals > Th))
     return mean, std, high_frac
@@ -504,14 +469,14 @@ def _stats_score(q: np.ndarray, c: np.ndarray) -> Tuple[float, Dict[str, float]]
 
 
 def _resize_for_struct(x: np.ndarray, target: int = 16) -> np.ndarray:
-    """Take down to target×target，For structure similarities。"""
+
     vals = np.where(np.isfinite(x), x, np.nan)
     H, W = vals.shape
     if H == target and W == target:
         return vals
     zoom_r = target / max(H, 1)
     zoom_c = target / max(W, 1)
-    # Avoid introducing extra smoothing using nearest neighbour；NaN Yes. 0 Fill, then filter with mask
+
     z = ndimage.zoom(vals, (zoom_r, zoom_c), order=1)
     return z
 
@@ -575,7 +540,7 @@ def _struct_score(q: np.ndarray, c: np.ndarray) -> Tuple[float, Dict[str, float]
 def _largest_component_props(
     x: np.ndarray, high: bool
 ) -> Tuple[float, Tuple[float, float]]:
-    """Size ratio and mass of maximum high-value splines or maximum low-value gaps (to be normalized) [0,1]×[0,1]）。"""
+
     vals = _finite_values(x)
     if vals.size == 0:
         return 0.0, (0.5, 0.5)
@@ -609,7 +574,7 @@ def _largest_component_props(
 
 
 def _saliency_score(q: np.ndarray, c: np.ndarray) -> Tuple[float, Dict[str, float]]:
-    # High Value Deck
+    # High-value patch.
     ar_q_h, ctr_q_h = _largest_component_props(q, high=True)
     ar_c_h, ctr_c_h = _largest_component_props(c, high=True)
     d_high_area = abs(ar_q_h - ar_c_h)
@@ -618,7 +583,7 @@ def _saliency_score(q: np.ndarray, c: np.ndarray) -> Tuple[float, Dict[str, floa
         d_high_ctr, TAU_HIGH_CTR
     )
 
-    # Low-value gap
+    # Low-value gap.
     ar_q_l, ctr_q_l = _largest_component_props(q, high=False)
     ar_c_l, ctr_c_l = _largest_component_props(c, high=False)
     d_low_area = abs(ar_q_l - ar_c_l)
@@ -640,11 +605,7 @@ def _saliency_score(q: np.ndarray, c: np.ndarray) -> Tuple[float, Dict[str, floa
 
 
 def matching_scores(q: np.ndarray, c: np.ndarray) -> Dict[str, float]:
-    """
-    Calculate L4 Matching score：
-      S_total = 0.4 * S_stats + 0.4 * S_struct + 0.2 * S_sal
-    Organisation total / stats / struct / sal Four points (all in) [0,1]）。
-    """
+    """Compare spatial structure across the candidate patches."""
     s_stats, _ = _stats_score(q, c)
     s_struct, _ = _struct_score(q, c)
     s_sal, _ = _saliency_score(q, c)
@@ -655,11 +616,6 @@ def matching_scores(q: np.ndarray, c: np.ndarray) -> Dict[str, float]:
         "struct": float(s_struct),
         "sal": float(s_sal),
     }
-
-
-# ---------------------------------------------------------------------------
-# Preview Rendering：L4-1 / L4-2 Puzzle layout (shared whole picture) CHM Colour strips，CHM Crop blocks without separate remap bars）
-# ---------------------------------------------------------------------------
 
 
 def render_preview_l4_1(
@@ -676,10 +632,7 @@ def render_preview_l4_1(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """
-    L4-1 Preview layout: with L1/L2 Unanimously.（figsize、Interval, subtitle location）。
-    Left：RGB Whole + 4 One. ROI boxes; in: the original crop size CHM Crop blocks ( embedded in a sketch size canvas and shown in the centre)）；Right: whole picture CHM Colour strips。
-    """
+
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -694,7 +647,7 @@ def render_preview_l4_1(
     ax_rgb, ax_patch, ax_cbar = axs
     roi_lw = 2.0
 
-    # Left：RGB Whole + Four. ROI Box
+
     ax_rgb.imshow(np.clip(rgb_aligned, 0, 1))
     if not no_title:
         ax_rgb.set_title("RGB", fontsize=TITLE_FONTSIZE)
@@ -716,7 +669,7 @@ def render_preview_l4_1(
             va="bottom",
         )
 
-    # Medium：query CHM Crop blocks, keep the size of the crop, embed them with RGB A canvas center of the same size, avoid equal dilation
+
     q_patch = crop_patch(chm_m, query_box)
     rgb_h, rgb_w = rgb_aligned.shape[:2]
     canvas = np.full((rgb_h, rgb_w), np.nan, dtype=np.float32)
@@ -766,7 +719,7 @@ def render_preview_l4_1(
     plt.close(fig)
     normalize_preview_png(out_path, PREVIEW_TARGET_SIZE)
 
-    _ = chm_preview_roi  # L4-1 It’s... CHM Panel is query Blocks, none ROI boxes;with other scripts CLI Alignment
+    _ = chm_preview_roi
     if multi_rgb_path is not None and multi_chm_path is not None:
         save_multi_l4_1_rgb_chm(
             rgb_aligned,
@@ -797,12 +750,7 @@ def render_preview_l4_2(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """
-    L4-2 Preview layout: with L1/L2 Unanimously.（figsize、Interval, subtitle location）。
-    Left：RGB Whole + ROI-A；Medium: four to keep original crop sizes CHM Crop block composition 2×2 mosaic，
-    And then I’ll put it on. mosaic Embedded with RGB Displays the same size of canvass and in the centre, so that the visible size of the block and the left side ROI Same frame.，
-    and mark below each crop block A/B/C/D；Right: whole picture CHM Colour strips。
-    """
+
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -816,7 +764,7 @@ def render_preview_l4_2(
     )
     ax_rgb, ax_mid, ax_cbar = axs
 
-    # Left：RGB Whole + ROI-A（Total axis size and center CHM Axis.）
+
     ax_rgb.imshow(np.clip(rgb_aligned, 0, 1))
     if not no_title:
         ax_rgb.set_title("RGB", fontsize=TITLE_FONTSIZE)
@@ -827,12 +775,11 @@ def render_preview_l4_2(
     )
     ax_rgb.add_patch(rect)
 
-    # : Construct one 2×2 mosaic，Four. CHM Crop blocks in a grid and a big picture；
-    # And then you put that on. mosaic Embedded with RGB A canvas center of the same size, avoid extra scaling, and ensure the size of the upper visual block and the left side ROI Unanimously.。
+
     if not no_title:
         ax_mid.set_title("CHM", fontsize=TITLE_FONTSIZE)
     ax_mid.axis("off")
-    # The gap between the four blocks is magnified as the original. 5 Multiply, make the vertical distance bigger.
+
     gap = max(1, (ROI_SIZE // 16) * 5)
     mosaic_h = 2 * ROI_SIZE + gap
     mosaic_w = 2 * ROI_SIZE + gap
@@ -851,7 +798,7 @@ def render_preview_l4_2(
     _place("C", ROI_SIZE + gap, 0)
     _place("D", ROI_SIZE + gap, ROI_SIZE + gap)
 
-    # Will mosaic Embedded with RGB The same size of the canvas centre
+
     rgb_h, rgb_w = rgb_aligned.shape[:2]
     canvas = np.full((rgb_h, rgb_w), np.nan, dtype=np.float32)
     top = max(0, (rgb_h - mosaic_h) // 2)
@@ -862,16 +809,15 @@ def render_preview_l4_2(
 
     im = ax_mid.imshow(canvas, vmin=vmin, vmax=vmax, cmap=cmap)
 
-    # Mark the option letters at the bottom of each crop (positioned by canvas coordinates)）
-    # Font Styles with RGB/CHM Subheadings are identical (Black, by type) TITLE_FONTSIZE，General weight）
+
     text_kwargs = dict(color="black", fontsize=TITLE_FONTSIZE, ha="center", va="top")
-    # A（upper left）
+
     ax_mid.text(left + ROI_SIZE * 0.5, top + ROI_SIZE + 2, "A", **text_kwargs)
-    # B（upper right）
+
     ax_mid.text(left + ROI_SIZE + gap + ROI_SIZE * 0.5, top + ROI_SIZE + 2, "B", **text_kwargs)
-    # C（lower left）
+
     ax_mid.text(left + ROI_SIZE * 0.5, top + ROI_SIZE + gap + ROI_SIZE + 2, "C", **text_kwargs)
-    # D（lower right）
+
     ax_mid.text(
         left + ROI_SIZE + gap + ROI_SIZE * 0.5,
         top + ROI_SIZE + gap + ROI_SIZE + 2,
@@ -933,9 +879,7 @@ def render_preview_l4_2(
     return ticks_used
 
 
-# ---------------------------------------------------------------------------
-# L4-1 RGB More ROI Match（RGB→CHM）
-# ---------------------------------------------------------------------------
+# L4-1 RGM. Match one CHM pattern to one of four RGB regions.
 
 
 def build_l4_1(
@@ -949,13 +893,7 @@ def build_l4_1(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """
-    L4-1：RGB On the whole picture. 4 One. ROI-A/B/C/D + 1 One. CHM query Crop Blocks。
-    - Four. ROI It’s... RGB Textures are drawn from within the same image as far as possible, with space between frames, avoiding overlap and sides；
-    - query Crop blocks from whole CHM Crop on, with ROI Same size.（ROI_SIZE×ROI_SIZE）；
-    - Four candidates. ROI It’s... CHM patch Calculate matching scores, determined by the highest score candidate GT；
-    - Samples to the right option A/B/C/D balance; only retained best_score - second_best_score >= SCORE_MARGIN_MIN Samples of the。
-    """
+    """Generate candidates and reference records for L4-1 (CHM-to-RGB matching)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -973,7 +911,7 @@ def build_l4_1(
     by_gt: Dict[str, List[Dict[str, Any]]] = {k: [] for k in OPTION_KEYS}
 
     total_pairs = len(pairs)
-    print(f"[L4-1] Start Scanning {total_pairs} One. CHM/NAIP Match…", flush=True)
+    print(f"[L4-1] Scanning {total_pairs} CHM/NAIP pairs…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 50 == 0 or pair_idx == 0:
@@ -984,23 +922,22 @@ def build_l4_1(
         rgb_chm, valid_chm = read_naip_warp_to_chm(naip_p, chm_ds)
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
 
-        # Try to sample the image several times
+        # Try several candidate layouts for this image.
         for _ in range(40):
-            # L4-1：Four. ROI Gathering in the same local area.，RGB The texture is closer.
+
             boxes = sample_l4_1_clustered_boxes(chm_m, valid_mask, rng, n=4)
             if boxes is None:
                 continue
 
             roi_boxes = {label: box for label, box in zip(OPTION_KEYS, boxes)}
 
-            # query_box：Same position for some samples ROI，Some samples used with four ROI It’s all in different places. query，
-            # Meet docs/tasks.md Medium“Can include or not include the same position in the candidate ROI”Definitions。
+
             if rng.random() < 0.5:
-                # Same position: from 4 ROI Select one randomly
+                # Select the query from the four candidate regions.
                 query_label = rng.choice(list(OPTION_KEYS))
                 query_box = roi_boxes[query_label]
             else:
-                # Different position: one extra sample on the whole map is not equal to any ROI Overlapping Boxes
+                # Sample a separate query region.
                 query_box = None
                 for _ in range(80):
                     qb = sample_roi_box(chm_m, valid_mask, rng, size=ROI_SIZE, margin=EDGE_MARGIN)
@@ -1015,13 +952,13 @@ def build_l4_1(
                     if not overlap:
                         query_box = qb
                         break
-                # If not successfully sampled to the right query，And return to use some ROI As query
+
                 if query_box is None:
                     query_label = rng.choice(list(OPTION_KEYS))
                     query_box = roi_boxes[query_label]
             q_patch = crop_patch(chm_m, query_box)
 
-            # candidate ROI It’s... CHM patch
+
             scores_per_opt: Dict[str, Dict[str, float]] = {}
             best_key = None
             best_score = -1.0
@@ -1079,14 +1016,14 @@ def build_l4_1(
             )
 
         chm_ds.close()
-        # Pass it. --n Time: enough for each class target_per_key Stop scanning, so that you can debug
+
         if n is not None and n > 0:
             target_per_key = max(1, n // len(OPTION_KEYS))
             if min(len(by_gt[k]) for k in OPTION_KEYS) >= target_per_key:
-                print(f"  L4-1: Sufficient samples were collected (each) ≥{target_per_key}），End scan early.", flush=True)
+                print(f"  L4-1: Reached the minimum per group ({target_per_key}), stopping the scan.", flush=True)
                 break
 
-    # Sampling with the right option
+    # Balance the correct option across candidates.
     keys = list(OPTION_KEYS)
     target_per_key = max(1, (n or 999999) // len(keys))
     chosen: List[Dict[str, Any]] = []
@@ -1104,13 +1041,13 @@ def build_l4_1(
             return str(p)
 
     num = len(chosen)
-    print(f"[L4-1] Total {num} Bar candidates; writing GT And Preview…", flush=True)
+    print(f"[L4-1] Total {num} candidates. Writing references and previews.", flush=True)
     with open(gt_path, "w", encoding="utf-8") as f_gt:
         for idx, item in enumerate(chosen):
             base = item["rec"].copy()
-            # naip_path After image_size；Re-record roi/query_box Crop block size (if consistent) roi_size）
+
             h_img, w_img = item["chm_m"].shape
-            # ROI and query_box Both. [c0,r0,c1,r1]
+            # ROI and query_box use [c0, r0, c1, r1].
             roi_any = next(iter(base["roi"].values()))
             roi_w = int(roi_any[2] - roi_any[0])
             roi_h = int(roi_any[3] - roi_any[1])
@@ -1134,7 +1071,7 @@ def build_l4_1(
                 {
                     "roi": base["roi"],
                     "query_box": base["query_box"],
-                    # Will scores Scale As A/B/C/D Four Options total/stats/struct/sal，Enable downstream resolution
+
                     "score_total_A": base["scores"]["A"]["total"],
                     "score_stats_A": base["scores"]["A"]["stats"],
                     "score_struct_A": base["scores"]["A"]["struct"],
@@ -1204,12 +1141,10 @@ def build_l4_1(
                         out_dir / folder_name / sample_name,
                         no_title=no_title, cmap=cmap_name, chm_preview_roi=chm_preview_roi,
                     )
-    print(f"[L4-1] completed：{num} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
+    print(f"[L4-1] wrote {num} records -> {gt_path}, previews -> {preview_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
-# L4-2 CHM More ROI Match（CHM→RGB）
-# ---------------------------------------------------------------------------
+# L4-2 CGM. Match one RGB region to one of four CHM crops.
 
 
 def build_l4_2(
@@ -1223,13 +1158,7 @@ def build_l4_2(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """
-    L4-2：Done. RGB In the whole picture ROI-A And four. CHM Crop Blocks A/B/C/D。
-    - ROI-A Yes. RGB A rectangle box on the whole picture (and also defined) query Regionally corresponding CHM patch）；
-    - Four. CHM Crop blocks of equal size, both of which can be included ROI-A or the same position block, or all the same from different locations；
-    - Yeah. query CHM patch With four. candidate CHM patch Calculates matching scores with highest score GT；
-    - Samples to the right option A/B/C/D balance; only retained best_score - second_best_score >= SCORE_MARGIN_MIN Samples of the。
-    """
+    """Generate candidates and reference records for L4-2 (RGB-to-CHM matching)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -1247,7 +1176,7 @@ def build_l4_2(
     by_gt: Dict[str, List[Dict[str, Any]]] = {k: [] for k in OPTION_KEYS}
 
     total_pairs = len(pairs)
-    print(f"[L4-2] Start Scanning {total_pairs} One. CHM/NAIP Match…", flush=True)
+    print(f"[L4-2] Scanning {total_pairs} CHM/NAIP pairs…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 50 == 0 or pair_idx == 0:
@@ -1259,7 +1188,7 @@ def build_l4_2(
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
 
         for _ in range(40):
-            # Sample first. ROI-A（query region）
+
             roi_a = sample_roi_box(
                 chm_m,
                 valid_mask,
@@ -1270,12 +1199,10 @@ def build_l4_2(
             if roi_a is None:
                 continue
 
-            # Re-sampling 4 or 3 One. CHM Crop Blocks：
-            #   - Selected sample: included in candidate ROI-A Same position block (strong match)）；
-            #   - Another sample: all four candidates from different locations。
+
             boxes_all: Optional[List[List[int]]] = None
             if rng.random() < 0.5:
-                # Mode I: Include the same position ROI-A
+                # Include the query location among the candidates.
                 extra_boxes = sample_roi_boxes(
                     3,
                     chm_m,
@@ -1289,7 +1216,7 @@ def build_l4_2(
                     continue
                 boxes_all = [roi_a] + extra_boxes
             else:
-                # Mode 2: All four candidates with ROI-A Different locations
+                # Sample all four candidates away from the query location.
                 for _ in range(40):
                     cand_boxes = sample_roi_boxes(
                         4,
@@ -1319,7 +1246,7 @@ def build_l4_2(
                 label: box for label, box in zip(OPTION_KEYS, boxes_all)
             }
 
-            # query patch：ROI-A Corresponding CHM block
+
             q_patch = crop_patch(chm_m, roi_a)
 
             scores_per_opt: Dict[str, Dict[str, float]] = {}
@@ -1360,7 +1287,7 @@ def build_l4_2(
                 "best_score": round(float(best_score), 6),
                 "second_best_score": round(float(second_best), 6),
                 "score_margin": round(float(margin), 6),
-                # Option text by 2×2 Grid Aspect Description
+                # Describe the 2 by 2 candidate layout.
                 "options": [
                     {"key": "A", "text": "upper left"},
                     {"key": "B", "text": "upper right"},
@@ -1380,14 +1307,14 @@ def build_l4_2(
             )
 
         chm_ds.close()
-        # Pass it. --n Time: enough for each class target_per_key Stop scanning, so that you can debug
+
         if n is not None and n > 0:
             target_per_key = max(1, n // len(OPTION_KEYS))
             if min(len(by_gt[k]) for k in OPTION_KEYS) >= target_per_key:
-                print(f"  L4-2: Sufficient samples were collected (each) ≥{target_per_key}），End scan early.", flush=True)
+                print(f"  L4-2: Reached the minimum per group ({target_per_key}), stopping the scan.", flush=True)
                 break
 
-    # Sampling with the right option
+    # Balance the correct option across candidates.
     keys = list(OPTION_KEYS)
     target_per_key = max(1, (n or 999999) // len(keys))
     chosen: List[Dict[str, Any]] = []
@@ -1405,11 +1332,11 @@ def build_l4_2(
             return str(p)
 
     num = len(chosen)
-    print(f"[L4-2] Total {num} Bar candidates; writing GT And Preview…", flush=True)
+    print(f"[L4-2] Total {num} candidates. Writing references and previews.", flush=True)
     with open(gt_path, "w", encoding="utf-8") as f_gt:
         for idx, item in enumerate(chosen):
             base = item["rec"].copy()
-            # naip_path After image_size；Re-record ROI-A and chm_boxes Crop block size (if consistent) roi_size）
+
             h_img, w_img = item["chm_m"].shape
             roi_a = base["roi"]["A"]
             roi_w = int(roi_a[2] - roi_a[0])
@@ -1432,7 +1359,7 @@ def build_l4_2(
 
             out_rec.update(
                 {
-                    # jsonl Output roi No more extra layer {"A": ...}，Directly to Single Box [c0,r0,c1,r1]
+
                     "roi": base["roi"]["A"],
                     "chm_boxes": base["chm_boxes"],
                     "score_total_A": base["scores"]["A"]["total"],
@@ -1504,16 +1431,11 @@ def build_l4_2(
                         out_dir / folder_name / sample_name,
                         no_title=no_title, cmap=cmap_name, chm_preview_roi=chm_preview_roi,
                     )
-    print(f"[L4-2] completed：{num} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
-
-
-# ---------------------------------------------------------------------------
-# L4-3 Counter-factal consistency（CHM swap）：Only previews/，Data Sources 381，Parameters from l5_config L5_2
-# ---------------------------------------------------------------------------
+    print(f"[L4-2] wrote {num} records -> {gt_path}, previews -> {preview_dir}", flush=True)
 
 
 def _center_crop_256(arr: np.ndarray) -> np.ndarray:
-    """If H,W >= 256 & Crop Centre 256×256，Otherwise, return to empty array (caller should skip)）。"""
+
     h, w = arr.shape[:2]
     if h < CHM_SIZE_L4_3 or w < CHM_SIZE_L4_3:
         return np.array([])
@@ -1539,7 +1461,7 @@ def render_preview_l4_3(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """L4-3 Preview：RGB | CHM_A | CHM_B | colour bars;with original L5-2 Unanimously.，RGB/CHM Keep the sizes after the match, and the puzzle is not down to the same level. L4-1/L4-2 %1 is fixed.。"""
+
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1558,7 +1480,7 @@ def render_preview_l4_3(
     ax_chm_left.axis("off")
     im_right = ax_chm_right.imshow(chm_right, vmin=vmin, vmax=vmax, cmap=cmap)
     ax_chm_right.axis("off")
-    # In two. CHM Mark separately below the image left / right，bytes with RGB/CHM Subheadings are identical
+
     ax_chm_left.text(
         0.5,
         -0.03,
@@ -1610,7 +1532,7 @@ def render_preview_l4_3(
     fig.subplots_adjust(left=0.02, right=0.98, top=0.92, bottom=0.05, wspace=0.05)
     if not no_title:
         fig.canvas.draw()
-        # CHM Subheading: horizontal versus RGB Title Alignment (Same) y），Vertical in two. CHM Top of the panel
+
         bbox_rgb = ax_rgb.get_position()
         bbox_l = ax_chm_left.get_position()
         bbox_r = ax_chm_right.get_position()
@@ -1651,11 +1573,7 @@ def build_l4_3(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """
-    L4-3：Same RGB + Two. CHM（real/swapped），Ask which one is more consistent.（GT=real）。
-    Data source only 381（and L4-1/L4-2 Unanimously.）；Parameters from configs/l5_config.jsonl It’s... L5_2 Read。
-    Save Only previews/，Do Not Save previews_1。
-    """
+    """Generate candidates and reference records for L4-3 (cross-modal consistency)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -1832,7 +1750,7 @@ def build_l4_3(
         left_path = _rel(best_pack["chm_p"]) if order["A"] == "real" else _rel(best_pack["chm_p2"])
         right_path = _rel(best_pack["chm_p"]) if order["B"] == "real" else _rel(best_pack["chm_p2"])
         rec = {
-            # Note: Here. chm_path is a contains left/right object (not a single path string)）
+
             "chm_path": {"left": left_path, "right": right_path},
             "naip_path": _rel(best_pack["naip_p"]),
             "evidence_gt": evidence,
@@ -1851,7 +1769,7 @@ def build_l4_3(
         if n is not None and n > 0:
             target_per = max(1, n // 2)
             if min(len(by_gt[k]) for k in ("A", "B")) >= target_per:
-                print(f"[L4-3] Sufficient samples were collected (each) ≥{target_per}），End sampling early", flush=True)
+                print(f"[L4-3] Reached the minimum per group ({target_per}), stopping sampling", flush=True)
                 break
 
     target_per = max(1, (n or 999999) // 2)
@@ -1873,7 +1791,7 @@ def build_l4_3(
             h_img, w_img = item["chm_left"].shape
             rec = {
                 "id": f"l4_3_{idx}",
-                # chm_path As Object：{"left": ..., "right": ...}
+
                 "chm_path": base["chm_path"],
                 "naip_path": base["naip_path"],
                 "image_size": [int(h_img), int(w_img)],
@@ -1928,12 +1846,10 @@ def build_l4_3(
                         out_dir / folder_name / sample_name,
                         no_title=no_title, cmap=cmap_name, chm_preview_roi=chm_preview_roi,
                     )
-    print(f"[L4-3] completed：{len(chosen)} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
+    print(f"[L4-3] wrote {len(chosen)} records -> {gt_path}, previews -> {preview_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
 
 
 def _abs_path(p: str) -> Path:
@@ -1942,33 +1858,33 @@ def _abs_path(p: str) -> Path:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="L4 Trans-modular Authentication Task GT and preview generation（RGB ↔ CHM）"
+        description=__doc__
     )
     script_dir = Path(__file__).resolve().parent
     parser.add_argument(
-        "--data", type=_abs_path, default=None, help="Data Root Directory (of the directory where the default script is) ../data）"
+        "--data", type=_abs_path, default=None, help="Directory containing the source CHM and NAIP chips."
     )
     parser.add_argument(
         "--out_root",
         type=_abs_path,
         default=None,
-        help="Output Root Directory (Default) data/gt_l4_output）",
+        help="Destination for reference files and rendered images.",
     )
     parser.add_argument(
         "--l5_config",
         type=_abs_path,
         default=script_dir.parent / "configs/l5_config.jsonl",
-        help="L4-3 Parameters Source（configs/l5_config.jsonl，Read L5_2）；Default: configs/l5_config.jsonl",
+        help="Parameter file containing the L5_2 alignment settings.",
     )
-    parser.add_argument("--n", type=int, default=None, help="Maximum sample per mission")
-    parser.add_argument("--no_title", action="store_true", help="Preview map does not show title")
+    parser.add_argument("--n", type=int, default=None, help="Maximum number of examples per task.")
+    parser.add_argument("--no_title", action="store_true", help="Omit titles from the rendered previews.")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="CHM/Colour Scheme")
-    parser.add_argument("--ablation", action="store_true", help="Enable Seduction Mode (with L1 Alignment）")
+    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="Colormap for the rendered height layer.")
+    parser.add_argument("--ablation", action="store_true", help="Render presentation variants using existing reference records.")
     parser.add_argument(
         "--chm_preview_roi",
         action="store_true",
-        help="Consistency with other levels；L4 Previewing CHM Panel None ROI box, this parameter is not working",
+        help="Select the CHM region shown in the preview.",
     )
 
     sub = parser.add_subparsers(dest="task", required=True)
@@ -2002,7 +1918,7 @@ def main():
     if args.task in ("L4-3", "all"):
         cfg_path = getattr(args, "l5_config", None) or (script_dir.parent / "configs/l5_config.jsonl")
         if not Path(cfg_path).exists():
-            raise SystemExit(f"L4-3 Yes. l5_config（L5_2），File does not exist: {cfg_path}")
+            raise SystemExit(f"Missing L4 alignment configuration (L5_2): {cfg_path}")
         with open(cfg_path, "r", encoding="utf-8") as f:
             l5_cfg = json.load(f)
         l5_cfg_L5_2 = l5_cfg.get("L5_2")
@@ -2016,7 +1932,7 @@ def main():
         print("========== Task L4-2 CHM More ROI Match ==========", flush=True)
         build_l4_2(pairs, data_root, out_root / "L4-2", n, seed, no_title, cmap=cmap, chm_preview_roi=chm_preview_roi, ablation=ablation)
     elif args.task == "L4-3":
-        print("========== Task L4-3 Counter-factal consistency（CHM swap）==========", flush=True)
+        print("========== Task L4-3 Counter-factal consistency(CHM swap)==========", flush=True)
         build_l4_3(pairs, data_root, out_root / "L4-3", l5_cfg_L5_2, n, seed, no_title, cmap=cmap, chm_preview_roi=chm_preview_roi, ablation=ablation)
     elif args.task == "all":
         print("========== L4-1 ==========", flush=True)
@@ -2031,4 +1947,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

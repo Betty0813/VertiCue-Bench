@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-gt_l2_build.py
+"""Generate region statistics, coverage, peak and comparison tasks.
 
-According to tasks.md Medium L2 4 tasks defined from data/ Down CHM-NAIP Data generation GT And Preview。
-- General segment (matching discovery)、CHM/NAIP Read and match) gt_l1_build.py。
-- ROI As Area (Rectangle Box)），Named by A/B/C/D；L2-3 Split the four quadrants by field in addition to the rectangle。
-- L2-1/L2-4 Support regional statistical values: average height (mean)、median (median)、variance (variance)【L2-4】、High value as a percentage (fraction_above)【L2-4】，Yes. jsonl Useable region_stat Description；L2-4 The threshold for the high value ratio is 9–12m Random。
-- _Other Organiser（L2-1/ … L2-4/）、previews/、gt_l2_*.jsonl。
+Mean and median questions use distinct bins. See docs/level_2_ground_truth.md.
 """
 
 from __future__ import annotations
@@ -34,12 +29,12 @@ from scipy import ndimage
 
 from gt_multi_image import save_multi_rgb_chm_3col
 
-# Uniform previews Output Size (Wide), High）
+
 PREVIEW_TARGET_SIZE = (1755, 761)
 
 
 def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW_TARGET_SIZE) -> None:
-    """Same gt_l1_build.py：Will preview PNG Regularize to fixed size (under-suffering, fills the white side, or scals the whole）。"""
+    """Normalize the rendered preview dimensions without changing the source raster."""
     tw, th = target_size
     img = mpimg.imread(out_path)
     if img.ndim == 2:
@@ -81,13 +76,13 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
 
 CHM_NODATA = 65535
 EDGE_MARGIN = 28
-ROI_SIZE = 64  # Fixed ROI Side Length (Pixels)）
+ROI_SIZE = 64
 NODATA_RATIO_MAX = 0.01  # ROI Internal NoData Upper limit of share
-# L2-3 Quadrant Options (top left, upper right, bottom left, bottom right)）
+
 QUADRANT_LABELS = ["upper left", "upper right", "lower left", "lower right"]
 QUADRANT_KEYS = "ABCD"
 
-# CHM Render Colour (through CLI Overwrite）
+
 DEFAULT_CMAP = "terrain"
 CMAP_CHOICES = ["terrain", "gray", "viridis", "turbo"]
 COLORBAR_MODE_CHOICES = {"normal", "blank", "tick_shift_plus2", "tick_scale_x1_5", "tick_scale_x2"}
@@ -169,15 +164,12 @@ def _load_ablation_final_samples(
             break
     return selected, matched_final_indices, matched_variant_indices
 
-# ---------------------------------------------------------------------------
-# Data loading and matching discovery (with L1 Same）
-# ---------------------------------------------------------------------------
 
 def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
-    """We’ve got a deal with the name. CHM/NAIP Match。"""
+    """Locate corresponding CHM and NAIP chips."""
     root = root.resolve()
     tif_files = sorted(root.rglob("*.tif"))
-    # Use only data/chm/10-381/381 and data/naip/10-381/381 Data（10-381/382 and 10-381/383 For use only L5）
+
     filtered: List[Path] = []
     for p in tif_files:
         rel = str(p.relative_to(root)).replace("\\", "/")
@@ -222,7 +214,7 @@ def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
 
 
 def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]:
-    """Read CHM，Returns the floating point array in the rice unit（NoData Yes. NaN）And already open dataset。"""
+    """Load CHM heights in meters using the raster validity information."""
     ds = rasterio.open(chm_path)
     arr = ds.read(1).astype(np.float32)
     chm_m = np.where(arr == CHM_NODATA, np.nan, arr / 100.0)
@@ -230,7 +222,7 @@ def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]
 
 
 def read_naip_warp_to_chm(naip_path: Path, chm_ds: rasterio.DatasetReader) -> Tuple[np.ndarray, np.ndarray]:
-    """Will NAIP - Yes, sir. CHM Grid, back rgb [H,W,3]、valid [H,W]。"""
+    """Reproject the NAIP image onto the CHM grid before sampling."""
     with rasterio.open(naip_path) as nds:
         rgb = np.stack([nds.read(1), nds.read(2), nds.read(3)], axis=0).astype(np.float32)
         valid = nds.read(5).astype(np.uint8) if nds.count >= 5 else np.ones((nds.height, nds.width), dtype=np.uint8)
@@ -256,7 +248,7 @@ def read_naip_warp_to_chm(naip_path: Path, chm_ds: rasterio.DatasetReader) -> Tu
 
 
 def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
-    """According to CHM Display range for valid value calculations。"""
+    """Compute display bounds separately from the measurements used for scoring."""
     valid = np.isfinite(chm_m)
     if not np.any(valid):
         return 0.0, 1.0
@@ -267,10 +259,6 @@ def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
         vmax = vmin + 1.0
     return vmin, vmax
 
-
-# ---------------------------------------------------------------------------
-# L2 Preview: Area Box (Rectangle)），Selectable T-Four Element
-# ---------------------------------------------------------------------------
 
 def _draw_l2_rois_on_ax(
     ax,
@@ -290,7 +278,7 @@ def _draw_l2_rois_on_ax(
 
 
 def _format_tick_label(v: float) -> str:
-    """Format tic values into simple string (as much as possible to keep integer displays)）。"""
+
     if not np.isfinite(v):
         return ""
     vr = round(v)
@@ -300,7 +288,7 @@ def _format_tick_label(v: float) -> str:
 
 
 def _prepare_legend_dirs(out_dir: Path, enabled: bool = False) -> Optional[Dict[str, Path]]:
-    """Create as required legend2/legend3_1/legend3_2/legend3_3 Contents。"""
+
     if not enabled:
         return None
     legend_dirs = {name: out_dir / name for name in LEGEND_DIR_NAMES}
@@ -325,12 +313,7 @@ def render_preview_l2(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """
-    Draw L2 Jigsaw: Left RGB，right CHM + Colour strips。
-    rois: Label -> [c0, r0, c1, r1] Rectangle Box (pixels)）。
-    draw_quadrants: If True，Draw field grids in box for four Quadrants。
-    chm_preview_roi: Yes. True ♪ Time is on ♪ CHM Draws up ROI（and quadrant lines）；default False。
-    """
+
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -414,7 +397,7 @@ def render_preview_l2(
     return ticks_used
 
 
-# Field frame drawing: crosses with dashed lines
+# Draw dashed quadrant boundaries.
 def _draw_quadrants(ax, box: List[int], color: str = "red"):
     c0, r0, c1, r1 = box
     cmid = (c0 + c1) / 2.0
@@ -438,7 +421,7 @@ def render_preview_l2_quadrant(
     colorbar_mode: str = "normal",
     fixed_ticks: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
-    """L2-3 Specialized：ROI Rectangle + Four Quadrants of the T-bed。"""
+
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -596,9 +579,8 @@ def _save_ablation_cmap_samples_l2(
         )
 
 
-# ---------------------------------------------------------------------------
-# Tools: sampling within active areas ROI Rectangle Box
-# ---------------------------------------------------------------------------
+# Sample regions inside the valid image area.
+
 
 def sample_roi_box(
     chm_m: np.ndarray,
@@ -608,7 +590,7 @@ def sample_roi_box(
     margin: int = EDGE_MARGIN,
     nodata_ratio_max: float = NODATA_RATIO_MAX,
 ) -> Optional[List[int]]:
-    """Sample one entirely inside the image、NoData Percentage below threshold ROI Box [c0, r0, c1, r1]。"""
+
     H, W = chm_m.shape
     if H < size + 2 * margin or W < size + 2 * margin:
         return None
@@ -632,7 +614,7 @@ def sample_roi_boxes(
     min_dist: int = ROI_SIZE,
     min_gap_between: int = 0,
 ) -> Optional[List[List[int]]]:
-    """Sample n One without the other. ROI box, returns [box1, box2, ...]。If min_gap_between>0，Make at least the pixel spacing between two boxes, so that the rendering is not too close。"""
+
     H, W = chm_m.shape
     boxes = []
     for _ in range(200):
@@ -660,7 +642,7 @@ def sample_roi_boxes(
 
 
 def roi_mean(chm_m: np.ndarray, box: List[int]) -> float:
-    """ROI Average height of internal effective mitom）。"""
+
     c0, r0, c1, r1 = box
     patch = chm_m[r0:r1, c0:c1]
     valid = np.isfinite(patch)
@@ -669,7 +651,7 @@ def roi_mean(chm_m: np.ndarray, box: List[int]) -> float:
     return float(np.nanmean(patch))
 
 def roi_median(chm_m: np.ndarray, box: List[int]) -> float:
-    """ROI Median number of internal effective images (m)）。"""
+
     c0, r0, c1, r1 = box
     patch = chm_m[r0:r1, c0:c1]
     valid = np.isfinite(patch)
@@ -679,7 +661,7 @@ def roi_median(chm_m: np.ndarray, box: List[int]) -> float:
 
 
 def roi_variance(chm_m: np.ndarray, box: List[int]) -> float:
-    """ROI Inner effective image height variance (m)²）。"""
+
     c0, r0, c1, r1 = box
     patch = chm_m[r0:r1, c0:c1]
     valid = np.isfinite(patch)
@@ -689,7 +671,7 @@ def roi_variance(chm_m: np.ndarray, box: List[int]) -> float:
 
 
 def roi_fraction_above(chm_m: np.ndarray, box: List[int], thresh: float) -> float:
-    """ROI Internal height > thresh The image share。"""
+
     c0, r0, c1, r1 = box
     patch = chm_m[r0:r1, c0:c1]
     valid = np.isfinite(patch)
@@ -699,10 +681,7 @@ def roi_fraction_above(chm_m: np.ndarray, box: List[int], thresh: float) -> floa
 
 
 def roi_argmax_quadrant(chm_m: np.ndarray, box: List[int]) -> int:
-    """
-    Back ROI Quadrant index for maximum value in 0..3：upper left=0, upper right=1, lower left=2, lower right=3。
-    Font: Small=Up, down, down.=Left。
-    """
+
     c0, r0, c1, r1 = box
     patch = chm_m[r0:r1, c0:c1]
     valid = np.isfinite(patch)
@@ -725,10 +704,7 @@ def roi_argmax_quadrant(chm_m: np.ndarray, box: List[int]) -> int:
 
 
 def roi_max_per_quadrant(chm_m: np.ndarray, box: List[int]) -> Tuple[float, float, float, float]:
-    """
-    Back ROI Maximum altitude (m) for each of the four unimeters）：(upper left, upper right, lower left, lower right)。
-    Field-specific classification: rows < rmid To Top, Columns < cmid To Left。
-    """
+
     c0, r0, c1, r1 = box
     patch = chm_m[r0:r1, c0:c1].astype(np.float64)
     H, W = patch.shape
@@ -746,22 +722,14 @@ def roi_max_per_quadrant(chm_m: np.ndarray, box: List[int]) -> Tuple[float, floa
     )
 
 
-# ---------------------------------------------------------------------------
-# L2-1 ROI Mean/Median box (single) ROI A，Four and L1-1 Unanimously.，region_stat Description）
-# ---------------------------------------------------------------------------
-
-# Mean L1-1 Unanimously.：0–2, 2–5, 5–10, >10
 BINS_L2_1 = [(0, 2), (2, 5), (5, 10), (10, 999)]
-# MedianBox：0–1, 1–2, 2–5, >5
+
 BINS_L2_1_MEDIAN = [(0, 1), (1, 2), (2, 5), (5, 999)]
 BIN_LABELS_L2_1 = "ABCD"
 
 
 def _candidate_bins_for_range(lo_v: float, hi_v: float, bins: List[Tuple[float, float]]) -> List[int]:
-    """
-    Give a height range [lo_v, hi_v] Returns the box index pool between the compartments that may be in contact with this range。
-    For 0313 In reverse shortcut Cand_global / Cand_roi Calculate。
-    """
+
     if not np.isfinite(lo_v) or not np.isfinite(hi_v):
         return []
     if hi_v < lo_v:
@@ -775,7 +743,7 @@ def _candidate_bins_for_range(lo_v: float, hi_v: float, bins: List[Tuple[float, 
 
 
 def _bin_index_l2_1(h: float) -> int:
-    """Average box split index。"""
+
     for i, (lo, hi) in enumerate(BINS_L2_1):
         if lo <= h < hi:
             return i
@@ -783,7 +751,7 @@ def _bin_index_l2_1(h: float) -> int:
 
 
 def _bin_index_l2_1_median(h: float) -> int:
-    """Median box index。"""
+
     for i, (lo, hi) in enumerate(BINS_L2_1_MEDIAN):
         if lo <= h < hi:
             return i
@@ -791,12 +759,12 @@ def _bin_index_l2_1_median(h: float) -> int:
 
 
 def _options_text_l2_1_mean() -> List[str]:
-    """Text of the altitude option, with L1-1 Unanimously.（0–2m, 2–5m, 5–10m, >10m）。"""
+
     return ["0–2m", "2–5m", "5–10m", ">10m"]
 
 
 def _options_text_l2_1_median() -> List[str]:
-    """MediumBox Options Text：0–1m, 1–2m, 2–5m, >5m。"""
+
     return ["0–1m", "1–2m", "2–5m", ">5m"]
 
 
@@ -812,7 +780,7 @@ def build_l2_1(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L2-1：Single ROI A，Regional statistics（mean/median）Box，region_stat It’s written options Front。"""
+    """Generate candidates and reference records for L2-1 (regional height statistics)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -829,7 +797,7 @@ def build_l2_1(
             script_dir, "L2-1", "gt_l2_1.jsonl", gt_path, n
         )
         print(
-            f"[L2-1/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L2-1/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -861,11 +829,11 @@ def build_l2_1(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L2-1/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L2-1/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L2-1/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
 
     rng = random.Random(seed)
-    # Press (stat_type, bin_index) Collecting candidates, balancing them.
+    # Group candidates by statistic and bin.
     by_key: Dict[Tuple[str, int], List[Dict]] = {}
     for stat in ("mean", "median"):
         n_bins = len(BINS_L2_1) if stat == "mean" else len(BINS_L2_1_MEDIAN)
@@ -873,10 +841,10 @@ def build_l2_1(
             by_key[(stat, i)] = []
 
     total_pairs = len(pairs)
-    print(f"[L2-1] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L2-1] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
-        # If specified n And all (stat, bin) All the combinations collect enough samples to finish the scan earlier.
+
         if n is not None and n > 0:
             keys_all = list(by_key.keys())
             target_per = max(1, n // max(len(keys_all), 1))
@@ -889,7 +857,7 @@ def build_l2_1(
         rgb_chm, valid_chm = read_naip_warp_to_chm(naip_p, chm_ds)
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
 
-        # 0313 Anti-Treatment B1：Chip-level filter. The colour endpoint cannot be the only lock-down mean./MedianBox
+
         vmin, vmax = _chm_display_bounds(chm_m)
         cand_global_mean = _candidate_bins_for_range(vmin, vmax, BINS_L2_1)
         cand_global_median = _candidate_bins_for_range(vmin, vmax, BINS_L2_1_MEDIAN)
@@ -898,7 +866,7 @@ def build_l2_1(
             box = sample_roi_box(chm_m, valid_mask, rng)
             if box is None:
                 break
-            # 0313 Anti-Treatment B2：ROI The inner heights cannot be singled out. bin Internal
+
             c0, r0, c1, r1 = box
             patch = chm_m[r0:r1, c0:c1]
             valid_roi = np.isfinite(patch)
@@ -950,7 +918,7 @@ def build_l2_1(
                 break
         chm_ds.close()
 
-    # Balance: each (stat, bin) Take some and cut it off. n
+    # Sample across statistic and bin combinations.
     keys = list(by_key.keys())
     min_per = max(1, (n or 999999) // max(len(keys), 1))
     chosen = []
@@ -1023,12 +991,8 @@ def build_l2_1(
                 enabled=ablation,
                 draw_quadrants=False,
             )
-    print(f"[L2-1] completed：{num_chosen} Article -> {gt_path}", flush=True)
+    print(f"[L2-1] wrote {num_chosen} records -> {gt_path}", flush=True)
 
-
-# ---------------------------------------------------------------------------
-# L2-2 ROI Proportional reasoning（>T Jim, four.）
-# ---------------------------------------------------------------------------
 
 FRAC_BINS = [(0, 0.25), (0.25, 0.5), (0.5, 0.75), (0.75, 1.01)]
 FRAC_LABELS = "ABCD"
@@ -1054,7 +1018,7 @@ def build_l2_2(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L2-2：Single ROI A，Height > T The pixels are in four.；T and L1-2 Unanimously, from 0–14 Random Selection。"""
+    """Estimate the fraction of the region above the threshold."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -1071,7 +1035,7 @@ def build_l2_2(
             script_dir, "L2-2", "gt_l2_2.jsonl", gt_path, n
         )
         print(
-            f"[L2-2/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L2-2/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -1103,16 +1067,16 @@ def build_l2_2(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L2-2/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L2-2/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L2-2/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
 
     rng = random.Random(seed)
     by_bin: Dict[int, List[Dict]] = {i: [] for i in range(4)}
     total_pairs = len(pairs)
-    print(f"[L2-2] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L2-2] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
-        # If specified n And all four sub-boxes collect enough samples to finish the scan earlier.
+
         if n is not None and n > 0:
             target_per = max(1, n // 4)
             if all(len(by_bin[i]) >= target_per for i in range(4)):
@@ -1123,7 +1087,7 @@ def build_l2_2(
         chm_m, chm_ds = read_chm_meters(chm_p)
         rgb_chm, valid_chm = read_naip_warp_to_chm(naip_p, chm_ds)
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
-        # 0313 Anti-shortcut: threshold T Just [0,14] And the color bars [vmin,vmax] The intersection sample
+
         vmin, vmax = _chm_display_bounds(chm_m)
         T_lo = max(0, int(math.floor(vmin)))
         T_hi = min(14, int(math.ceil(vmax)))
@@ -1228,12 +1192,8 @@ def build_l2_2(
                 enabled=ablation,
                 draw_quadrants=False,
             )
-    print(f"[L2-2] completed：{len(chosen)} Article -> {gt_path}", flush=True)
+    print(f"[L2-2] wrote {len(chosen)} records -> {gt_path}", flush=True)
 
-
-# ---------------------------------------------------------------------------
-# L2-3 Local polar position（argmax Quadrant, field grid four Quadrant, record the height of the four Quadrants.）
-# ---------------------------------------------------------------------------
 
 def build_l2_3(
     pairs: List[Tuple[Path, Path]],
@@ -1247,7 +1207,7 @@ def build_l2_3(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L2-3：Single ROI A，The quame of the highest point (Dial-Dial-Dial-Dial Cross)）；jsonl Record height of four quadrants each; correct options are balanced by quadrants。"""
+    """Locate the peak within a quadrant of the region."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -1264,7 +1224,7 @@ def build_l2_3(
             script_dir, "L2-3", "gt_l2_3.jsonl", gt_path, n
         )
         print(
-            f"[L2-3/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L2-3/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -1296,13 +1256,13 @@ def build_l2_3(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L2-3/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L2-3/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L2-3/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
 
     rng = random.Random(seed)
     by_quadrant: Dict[int, List[Dict]] = {0: [], 1: [], 2: [], 3: []}
     total_pairs = len(pairs)
-    print(f"[L2-3] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L2-3] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
@@ -1345,14 +1305,14 @@ def build_l2_3(
             break
         chm_ds.close()
 
-        # If specified n，And the scan is finished early when enough samples are collected at each quadrant.
+
         if n is not None and n > 0:
             target_per = max(1, (n or 0) // 4)
             if all(len(by_quadrant[q]) >= target_per for q in range(4)):
                 print(f"  L2-3: At least in every quadrant. {target_per} Bar, finish the scan early.", flush=True)
                 break
 
-    # Four quadrant balanced sampling
+    # Balance the four quadrant labels.
     min_per = max(1, (n or 999999) // 4)
     chosen = []
     for q in range(4):
@@ -1425,20 +1385,15 @@ def build_l2_3(
                 enabled=ablation,
                 draw_quadrants=True,
             )
-    print(f"[L2-3] completed：{num_chosen} Article -> {gt_path}", flush=True)
+    print(f"[L2-3] wrote {num_chosen} records -> {gt_path}", flush=True)
 
 
-# ---------------------------------------------------------------------------
-# L2-4 ROI Contrast（A vs B，mean/median/variance/fraction_above，region_stat）
-# ---------------------------------------------------------------------------
-
-# High value as a range (m)），L2-4 High value as a proportion type randomly selected within this range
 FRAC_ABOVE_T_MIN, FRAC_ABOVE_T_MAX = 6, 10
-# Lower limit of difference in high value (percentage)），Two. ROI The difference in the percentage is at least included for that reason.
+
 DELTA_FRAC_ABOVE = 0.05
-# L2-4 Two. ROI Minimum interval between (pixels)），Avoid rendering too close or overlapping
+
 L2_4_MIN_GAP_BETWEEN_ROIS = ROI_SIZE
-# L2-4 Compare type: larger than who / It’s smaller than who?，jsonl Write options Front
+
 COMPARE_LARGER, COMPARE_SMALLER = "larger", "smaller"
 
 
@@ -1454,7 +1409,7 @@ def build_l2_4(
     chm_preview_roi: bool = False,
     ablation: bool = False,
 ) -> None:
-    """L2-4：Two. ROI A、B Comparison of regional statistics, for example“Bigger than who?”or“It’s smaller than who?”；compare_type It’s written options Front。"""
+    """Compare the requested statistic for the two regions."""
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir = out_dir / "previews"
     multi_rgb_dir = out_dir / "multi_image" / "rgb"
@@ -1471,7 +1426,7 @@ def build_l2_4(
             script_dir, "L2-4", "gt_l2_4.jsonl", gt_path, n
         )
         print(
-            f"[L2-4/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L2-4/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -1503,18 +1458,18 @@ def build_l2_4(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L2-4/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L2-4/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L2-4/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
 
     rng = random.Random(seed)
-    # (stat, compare_type, gt_key) Balance：4 stat × 2 compare × 2 gt = 16 Classes
+
     by_key: Dict[Tuple[str, str, str], List[Dict]] = {}
     for stat in ("mean", "median", "variance", "fraction_above"):
         for cmp in (COMPARE_LARGER, COMPARE_SMALLER):
             for g in ("A", "B"):
                 by_key[(stat, cmp, g)] = []
     total_pairs = len(pairs)
-    print(f"[L2-4] Start Scanning {total_pairs} A pair.…", flush=True)
+    print(f"[L2-4] Scanning {total_pairs} A pair.…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
@@ -1606,7 +1561,7 @@ def build_l2_4(
 
         chm_ds.close()
 
-        # If specified n，& Each (stat, compare_type, gt) We’ll have enough samples collected to finish the scan earlier.
+
         if n is not None and n > 0:
             keys_all = list(by_key.keys())
             target_per = max(1, n // max(len(keys_all), 1))
@@ -1632,7 +1587,7 @@ def build_l2_4(
     with open(gt_path, "w", encoding="utf-8") as f_gt:
         for idx, item in enumerate(chosen):
             rec = item["rec"].copy()
-            # Order：id、Path、roi、region_stat、compare_type（Bigger than who?/Smaller）、and stat The associated height、options、gt
+
             h_img, w_img = item["chm_m"].shape
             out_rec = {
                 "id": f"l2_4_{idx}",
@@ -1697,30 +1652,29 @@ def build_l2_4(
                 enabled=ablation,
                 draw_quadrants=False,
             )
-    print(f"[L2-4] completed：{len(chosen)} Article -> {gt_path}", flush=True)
+    print(f"[L2-4] wrote {len(chosen)} records -> {gt_path}", flush=True)
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
+
 
 def _abs_path(p: str) -> Path:
     return Path(p).resolve()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="L2 Four missions GT and preview generation (sections) ROI，A/B/C/D Named）")
-    parser.add_argument("--data", type=_abs_path, default=None, help="Data Root Directory")
-    parser.add_argument("--out_root", type=_abs_path, default=None, help="Output Root Directory (Default) data/gt_l2_output）")
-    parser.add_argument("--n", type=int, default=None, help="Maximum sample per mission")
-    parser.add_argument("--no_title", action="store_true", help="Preview map does not show title")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=_abs_path, default=None, help="Directory containing the source CHM and NAIP chips.")
+    parser.add_argument("--out_root", type=_abs_path, default=None, help="Destination for reference files and rendered images.")
+    parser.add_argument("--n", type=int, default=None, help="Maximum number of examples per task.")
+    parser.add_argument("--no_title", action="store_true", help="Omit titles from the rendered previews.")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="CHM/Colour Scheme")
-    parser.add_argument("--ablation", action="store_true", help="Enable Seduction Mode (with L1 Alignment）")
+    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="Colormap for the rendered height layer.")
+    parser.add_argument("--ablation", action="store_true", help="Render presentation variants using existing reference records.")
     parser.add_argument(
         "--chm_preview_roi",
         action="store_true",
-        help="Preview of CHM Draws up ROI（Default: Only RGB Up draw）",
+        help="Select the CHM region shown in the preview.",
     )
 
     sub = parser.add_subparsers(dest="task", required=True)
@@ -1741,7 +1695,7 @@ def main():
     print("I’m finding it. CHM/NAIP Match…", flush=True)
     pairs = discover_pairs(data_root)
     if not pairs:
-        raise SystemExit("No one found CHM/NAIP Match")
+        raise SystemExit("No one found CHM/NAIP pairs")
     print(f"Loaded {len(pairs)} pairs;out: {out_root}", flush=True)
 
     n = getattr(args, "n", None) or args.n
@@ -1758,7 +1712,7 @@ def main():
         print("========== Task L2-2 ROI Proportional reasoning ==========", flush=True)
         build_l2_2(pairs, data_root, out_root / "L2-2", n, seed, no_title, cmap=cmap, chm_preview_roi=chm_preview_roi, ablation=ablation)
     elif args.task == "L2-3":
-        print("========== Task L2-3 Local polar position (quadrant)） ==========", flush=True)
+        print("========== Task L2-3 Local polar position (quadrant)) ==========", flush=True)
         build_l2_3(pairs, data_root, out_root / "L2-3", n, seed, no_title, cmap=cmap, chm_preview_roi=chm_preview_roi, ablation=ablation)
     elif args.task == "L2-4":
         print("========== Task L2-4 ROI Contrast ==========", flush=True)

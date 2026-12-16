@@ -1,35 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-build_wildbench_qa.py
+"""Build VertiCue-Bench questions and reference answers from task records.
 
-Use (script thought brief)）
-- Read Levels（L1–L5）It’s... GT jsonl（Default in `<gt_root>/gt_l*/L*-*/gt_l*.jsonl`，`--gt_root` defaults to `data/VertiCueBench`）。
-- For each sample task From `configs/wildbench_qa_templates.json` Randomly extract a question template，
-  and by placeholder with GT Fields (e.g., threshold_T、region_stat、structure_type、target、T_range_m Wait.）
-  Replace string to generate complete natural language problems。
-- According to task Generate unified `images` Fields：
-  - default L1–L4（Ham L4-3）：`previews`、`chm`、`naip_png`；L5 Alternative `rgb`（And the original logic.）。
-  - If specified `--no_images_chm_naip`，then `images` Medium**_Other Organiser** `chm` and `naip_png`（Keep `previews`，L5 Still have. `rgb`）。
-- optional `multi_image` Field: Default**Just...**Yes. `--gt_root` Cannot initialise Evolution’s mail component. `multi_image/rgb/` and
-  `multi_image/chm/` . You will not default on it. `data/VertiCueBench` Find maps; if you need to return from elsewhere, add
-  `--multi_image_fallback_final`（and available `--final_root` Specify Root Retrieval Directory）。
-- And eventually it all goes on. `--out` Under Directory (none) task Subdirectories），Support two output modes：
-  - single：Write to Single jsonl；If `--out` Point to specific `*.jsonl` use this path as the output filename, otherwise default `QA.jsonl`
-  - multiple：Split Multiple by Task jsonl：`QA_L1_1.jsonl`、`QA_L2_4.jsonl` Wait.（task Medium `-` Replace `_`）
-  At least in each row：`question_id`, `task`, `images`, `question`, `gt`；If there is multi The figure is different. `multi_image`。
-
-- Support --lang zh/en：Use English templates, option text translated into English for English, judgment issues（L1-2）It’s... gt Output As T/F。
-
-Example of recommended command line use
-- Run in root directory in repository：
-  python scripts/build_wildbench_qa.py --out eval/eval_data
-  python scripts/build_wildbench_qa.py --lang en --out eval/eval_data_en
-  python scripts/build_wildbench_qa.py --no_images_chm_naip --out eval/eval_data  # images Not included chm/naip_png
-  （When `--output_mode=multiple` And still in. `.../QA.jsonl` , use its parent directory as the output root directory; when `--output_mode=single` then output according to the file path。）
-  Or through. --data_root / --gt_root / --scripts_root / --templates / --path_style Modify Default。
-
-  python scripts/build_wildbench_qa.py --gt_root data/Variant_Robustness --no_images_chm_naip --out eval/eval_data/Variant_Robustness
+The published evaluation uses English templates. The template file and
+this script retain their historical filenames for path compatibility.
 """
 
 from __future__ import annotations
@@ -42,10 +16,7 @@ from typing import Any, Dict, Iterable, List, Mapping
 
 
 def emit_path(path: Path, *, style: str, relative_to: Path) -> str:
-    """
-    Write Path jsonl：absolute Yes. resolve String after；relative Relative relative_to It’s... POSIX Path。
-    If not relatable (no path) relative_to Down），returns absolute path string。
-    """
+
     rp = path.resolve()
     if style == "absolute":
         return str(rp)
@@ -56,7 +27,6 @@ def emit_path(path: Path, *, style: str, relative_to: Path) -> str:
         return str(rp)
 
 
-# _Other Organiser configs/wildbench_qa_templates.json / scripts/gt_l* Alignment）
 ALL_TASKS: List[str] = [
     "L1-1",
     "L1-2",
@@ -88,7 +58,7 @@ def read_jsonl(path: Path) -> Iterable[Dict[str, Any]]:
 
 
 def load_templates(templates_path: Path) -> Dict[str, Dict[str, List[str]]]:
-    """Read configs/wildbench_qa_templates.json，And back tasks -> lang -> [templates]。"""
+    """Load question templates indexed by task and language."""
     obj = json.loads(templates_path.read_text(encoding="utf-8"))
     tasks = obj.get("L1-1") is None and obj.get("tasks") or obj  # Compatibility of two structures
     # Standard file is {"L1-1": {"zh": [...], "en": [...]}, ...}
@@ -97,9 +67,8 @@ def load_templates(templates_path: Path) -> Dict[str, Dict[str, List[str]]]:
     return tasks  # type: ignore[return-value]
 
 
-# -----------------------------
-# Text placeholder map (based on) docs/tasks_mini.md）
-# -----------------------------
+# Template placeholders for the task definitions in docs/tasks.md.
+
 
 REGION_STAT_ZH: Dict[str, str] = {
     "mean": "Average height",
@@ -146,7 +115,7 @@ L5_3_TARGET_ZH: Dict[str, str] = {
     "young forest": "young forest",
 }
 
-# English placeholder（docs/tasks_mini.md）
+# English placeholders used by the released question templates.
 REGION_STAT_EN: Dict[str, str] = {
     "mean": "average height",
     "median": "median height",
@@ -192,7 +161,7 @@ L5_3_TARGET_EN: Dict[str, str] = {
     "young forest": "Young-growth forest",
 }
 
-# Option text and judgment answer Medium->English
+# Map option text and binary answers into English.
 OPTION_TEXT_ZH_TO_EN: Dict[str, str] = {
     "upper left": "upper left",
     "upper right": "upper right",
@@ -214,17 +183,17 @@ OPTION_TEXT_ZH_TO_EN: Dict[str, str] = {
     "C": "C",
     "D": "D",
 }
-# Digital inter-segment is the same as Chinese and does not translate; the original text is retained if missed
+
 GT_YES_NO_TO_TF: Dict[str, str] = {"Yes": "T", "No": "F"}
 
 
 def round_to_nearest_half(x: float) -> float:
-    """Rounded to nearest 0.5m。"""
+    """Round a display value to a half-meter increment."""
     return round(x * 2.0) / 2.0
 
 
 def build_placeholder_dict(task: str, row: Dict[str, Any], lang: str) -> Dict[str, Any]:
-    """According to task、GT Lines and sum lang Construct for Templates format Placeholder Dictionary for。"""
+    """Derive the template fields from one spatial reference record."""
     ph: Dict[str, Any] = {}
     is_en = lang == "en"
 
@@ -310,20 +279,20 @@ def format_question(
     lang: str,
     rng: random.Random,
 ) -> str:
-    """Press lang Select a template randomly and replace placeholder to generate full questions。"""
+
     templates = templates_for_task.get(lang)
     if not templates:
-        raise ValueError(f"Missing in Template task={task} It’s... {lang} Templates")
+        raise ValueError(f"No {lang} templates for {task}.")
     tmpl = rng.choice(templates)
     ph = build_placeholder_dict(task, row, lang)
     try:
         return tmpl.format(**ph)
     except KeyError as e:
-        raise KeyError(f"task={task} There are unfilled placeholders {e}，Check it out. docs/tasks_mini.md and GT Fields") from e
+        raise KeyError(f"Missing template field {e} in {task}. Check the reference record and template.") from e
 
 
 def translate_options(options: List[Dict[str, Any]], lang: str) -> List[Dict[str, Any]]:
-    """When lang Yes. en , the option text Translating to English; otherwise the original returns。"""
+
     if lang != "en" or not options:
         return options
     out = []
@@ -337,7 +306,7 @@ def translate_options(options: List[Dict[str, Any]], lang: str) -> List[Dict[str
 
 
 def translate_gt_for_judgment(gt: Any, task: str, lang: str) -> Any:
-    """The question of judgment.（L1-2）In English, will Yes/No Convert to T/F。"""
+    """Map binary judgment labels to the requested output format."""
     if lang != "en" or task != "L1-2":
         return gt
     if isinstance(gt, str) and gt in GT_YES_NO_TO_TF:
@@ -345,9 +314,8 @@ def translate_gt_for_judgment(gt: Any, task: str, lang: str) -> Any:
     return gt
 
 
-# -----------------------------
-# images Field Construct
-# -----------------------------
+# Resolve evaluation views.
+
 
 def build_naip_png_path(
     naip_rel: str,
@@ -356,8 +324,8 @@ def build_naip_png_path(
     path_style: str,
     path_relative_to: Path,
 ) -> str:
-    """Will GT Medium naip_path Map data/naip_png/*.png。"""
-    # naip_rel Like shape "naip/10-381/381/xxx.tif"
+
+    # Source paths include the UTM zone and archive group.
     png_rel = naip_rel.replace("naip/", "naip_png/").replace(".tif", ".png")
     return emit_path(data_root / png_rel, style=path_style, relative_to=path_relative_to)
 
@@ -372,13 +340,7 @@ def build_images_for_sample(
     path_style: str,
     path_relative_to: Path,
 ) -> Dict[str, Any]:
-    """
-    Based on mandate and GT Line Structure images Fields。
-
-    - Based on --gt_root _Other Organiser（task_dir）Active subfolder extraction in active：
-      If task_dir/<folder>/{id}.png Exists, writes images[folder]。
-    - If include_chm_naip Add chm and naip_png。
-    """
+    """Locate the rendered views associated with one question."""
     img_id = row["id"]
     task_dir = resolve_task_dir(gt_root, task)
 
@@ -400,10 +362,10 @@ def build_images_for_sample(
                 )
 
     if include_chm_naip:
-        # chm_path Most tasks are string, few tasks (e.g., L4-3）Yes dict，Need special treatment
+
         if isinstance(chm_rel, dict):
             # L4-3: chm_path = {"left": ..., "right": ...}
-            # Here. QA Single chm Preview, preferred evidence_gt.swap_source.real_chm_path As“Real CHM”Path
+
             if task == "L4-3":
                 swap_src = (row.get("evidence_gt") or {}).get("swap_source") or {}
                 real_chm = swap_src.get("real_chm_path")
@@ -412,7 +374,7 @@ def build_images_for_sample(
                         data_root / real_chm, style=path_style, relative_to=path_relative_to
                     )
                 else:
-                    # Back: if missing real_chm_path，, choose one key (e. g. left）To make sure it doesn’t break.
+
                     any_key = next(iter(chm_rel.keys()))
                     images["chm"] = emit_path(
                         data_root / chm_rel[any_key],
@@ -420,7 +382,7 @@ def build_images_for_sample(
                         relative_to=path_relative_to,
                     )
             else:
-                # Other tasks if used in the future dict chm_path，Here, conservatively, take the first key.
+
                 any_key = next(iter(chm_rel.keys()))
                 images["chm"] = emit_path(
                     data_root / chm_rel[any_key],
@@ -443,13 +405,13 @@ def build_images_for_sample(
 
 
 def final_task_dir(final_root: Path, task: str) -> Path:
-    """data/VertiCueBench _Other Organiser：gt_l{level}/{task}。"""
+
     level = task[1]
     return final_root / f"gt_l{level}" / task
 
 
 def task_dir_has_multi_image(task_dir: Path) -> bool:
-    """Existing under Task Directory multi_image/rgb and multi_image/chm（and gt_l1_build Output is consistent）。"""
+
     mi = task_dir / "multi_image"
     return (mi / "rgb").is_dir() and (mi / "chm").is_dir()
 
@@ -461,11 +423,7 @@ def resolve_multi_image_task_dir(
     *,
     fallback_final: bool = False,
 ) -> Path | None:
-    """
-    For generating multi_image _Other Organiser。
-    - Default: Only when gt_root _Other Organiser multi_image returns the directory。
-    - fallback_final=True：gt None multi_image Try again. final_root Down gt_l*/L*-* Layout (old behavior)）。
-    """
+
     td_gt = resolve_task_dir(gt_root, task)
     if task_dir_has_multi_image(td_gt):
         return td_gt
@@ -483,9 +441,7 @@ def build_multi_image_for_sample(
     path_style: str,
     path_relative_to: Path,
 ) -> Dict[str, str]:
-    """
-    task_base as including multi_image/rgb、multi_image/chm _Other Organiser {id}.png。
-    """
+
     rgb_p = task_base / "multi_image" / "rgb" / f"{img_id}.png"
     chm_p = task_base / "multi_image" / "chm" / f"{img_id}.png"
     return {
@@ -494,16 +450,8 @@ def build_multi_image_for_sample(
     }
 
 
-# -----------------------------
-# Main Process
-# -----------------------------
-
 def make_gt_path_for_task(gt_root: Path, task: str) -> Path:
-    """
-    Compatible two directory layouts, return to task GT jsonl Path：
-    1) <gt_root>/gt_l{level}/{task}/gt_l{level}_{sub}.jsonl
-    2) <gt_root>/{task}/gt_l{level}_{sub}.jsonl
-    """
+
     level = task[1]
     sub = task.split("-")[1]
     task_dir = resolve_task_dir(gt_root, task)
@@ -511,11 +459,7 @@ def make_gt_path_for_task(gt_root: Path, task: str) -> Path:
 
 
 def resolve_task_dir(root: Path, task: str) -> Path:
-    """
-    Compatible Task Directory Layout：
-    - Standards：root/gt_l{level}/{task}
-    - Variant_Robustness：root/{task}
-    """
+
     level = task[1]
     p_std = root / f"gt_l{level}" / task
     if p_std.exists():
@@ -523,7 +467,7 @@ def resolve_task_dir(root: Path, task: str) -> Path:
     p_flat = root / task
     if p_flat.exists():
         return p_flat
-    # Back to standard path to facilitate upstream harmonization of error reporting
+
     return p_std
 
 
@@ -534,10 +478,7 @@ def task_to_qa_filename(task: str) -> str:
 
 
 def resolve_out_root(out_arg: Path | None, repo_root: Path) -> Path:
-    """
-    --out output root directory; default eval/eval_data。
-    If you enter by .jsonl Path at the end (old usage)），Take it. parent As Root Directory。
-    """
+
     if out_arg is None:
         return repo_root / "eval" / "eval_data"
     p = out_arg.resolve()
@@ -547,12 +488,7 @@ def resolve_out_root(out_arg: Path | None, repo_root: Path) -> Path:
 
 
 def resolve_single_out_file(out_arg: Path | None, repo_root: Path) -> Path:
-    """
-    The target path for resolving the output of a single file (only) output_mode=single Use）。
 
-    - If out_arg Yes. *.jsonl，Use the file path directly as the output filename
-    - Otherwise, it is considered a directory and the output is defaulted under the directory QA.jsonl
-    """
     if out_arg is None:
         return (repo_root / "eval" / "eval_data") / "QA.jsonl"
     p = out_arg.resolve()
@@ -563,92 +499,92 @@ def resolve_single_out_file(out_arg: Path | None, repo_root: Path) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="According to GT jsonl and configs/wildbench_qa_templates.json Generate QA Data, support single files or press task Multiple File Output。"
+        description=__doc__
     )
     parser.add_argument(
         "--data_root",
         type=Path,
         default=None,
-        help="Data Root Directory (incl. chm/ and naip/），Default to the directory where the script is ../data。",
+        help="Base directory for source imagery and annotations.",
     )
     parser.add_argument(
         "--gt_root",
         type=Path,
         default=None,
-        help="Read GT jsonl , supporting two catalogue structures：1) gt_l*/L*-*/gt_l*.jsonl（Like <repo>/data/VertiCueBench），2) L*-*/gt_l*.jsonl（Like Variant_Robustness）；Aligns with the task image directory。",
+        help="Root of the per-level spatial reference directories.",
     )
     parser.add_argument(
         "--scripts_root",
         type=Path,
         default=None,
-        help="Compatibility with old parameters: Not specified --gt_root for GT and the mission resource root directory; and --gt_root And when it exists, --gt_root Subject。",
+        help="Root containing the task builders.",
     )
     parser.add_argument(
         "--final_root",
         type=Path,
         default=None,
-        help="and --multi_image_fallback_final Associated: Backward Search multi_image Root Directory（gt_l*/L*-*）；default <repo>/data/VertiCueBench。",
+        help="Root containing the generated task assets.",
     )
     parser.add_argument(
         "--multi_image_fallback_final",
         action="store_true",
-        help="When --gt_root _Other Organiser multi_image , try again from --final_root Find (default close, avoid misuse) data/VertiCueBench）。",
+        help="Look for missing separate views under the final task directory.",
     )
     parser.add_argument(
         "--templates",
         type=Path,
         default=None,
-        help="QA template file (default: configs/wildbench_qa_templates.json).",
+        help="Path to the question templates.",
     )
     parser.add_argument(
         "--out",
         type=Path,
         default=None,
-        help="Output Directory (Default) eval/eval_data）。When --output_mode=single And pass in. *.jsonl , press this path to write a single file; when --output_mode=multiple , if passed in *.jsonl Use its parent directory。",
+        help="Output file or directory.",
     )
     parser.add_argument(
         "--output_mode",
         type=str,
         default="multiple",
         choices=["single", "multiple"],
-        help="Output Mode：single=Single QA.jsonl；multiple=Press task Split QA_Lx_y.jsonl。",
+        help="Write a combined file or separate task files.",
     )
     parser.add_argument(
         "--seed",
         type=int,
         default=0,
-        help="Random torrent for template random selection。",
+        help="Random seed for sampling.",
     )
     parser.add_argument(
         "--lang",
         type=str,
         default="en",
         choices=["zh", "en"],
-        help="Chinese (zh) or English (en) templates;English-time option text translated into English, judgment issues gt Output As T/F。",
+        help="Template key. The released benchmark uses en.",
     )
     parser.add_argument(
         "--no_images_chm_naip",
         action="store_true",
-        help="If specified, output images Does Not Contain chm and naip_png（Keep previews；L5 Still may include rgb）。",
+        help="Omit the source CHM and NAIP image fields.",
     )
     parser.add_argument(
         "--path_style",
         type=str,
         default="relative",
         choices=["absolute", "relative"],
-        help="jsonl Medium images / multi_image Inner path is absolute or relative（relative Time relative --path_relative_to）。",
+        help="Emit absolute or relative paths.",
     )
     parser.add_argument(
         "--path_relative_to",
         type=Path,
         default=None,
-        help="path_style=relative base directory at;default repository root directory。",
+        help="Base directory for relative paths.",
     )
 
     args = parser.parse_args()
 
     script_path = Path(__file__).resolve()
-    repo_root = script_path.parents[1]  # .../WildBench
+    repo_root = script_path.parents[1]
 
     data_root = args.data_root or (repo_root / "data")
     gt_root = (args.gt_root or args.scripts_root or (repo_root / "data" / "VertiCueBench")).resolve()
@@ -696,16 +632,16 @@ def main() -> None:
         for task in ALL_TASKS:
             gt_path = make_gt_path_for_task(gt_root, task)
             if not gt_path.exists():
-                print(f"[warn] task={task} It’s... GT File does not exist, skip: {gt_path}")
+                print(f"[warn] task={task} Skipping missing reference file: {gt_path}")
                 continue
             if task not in templates:
-                raise SystemExit(f"Missing Tasks in Template {task} entry in the configs/wildbench_qa_templates.json。")
+                raise SystemExit(f"Missing question template for {task}.")
             task_templates = templates[task]
 
             qa_file = out_root / task_to_qa_filename(task)
             target_file = single_out_file if args.output_mode == "single" else qa_file
 
-            print(f"[info] Handle tasks {task} -> {gt_path}，Output {target_file}")
+            print(f"[info] Building {task} from {gt_path} into {target_file}")
             multi_base = resolve_multi_image_task_dir(
                 gt_root,
                 task,
@@ -716,12 +652,12 @@ def main() -> None:
                 print(f"[info] task={task} multi_image Source: {multi_base}")
             else:
                 hint = (
-                    "（Can you add --multi_image_fallback_final From --final_root Back）"
+                    "Use --multi_image_fallback_final to search --final_root."
                     if not args.multi_image_fallback_final
-                    else "（Attempted final_root）"
+                    else "Already searched --final_root."
                 )
                 print(
-                    f"[info] task={task} Not found multi_image/rgb+chm，JSONL Will exclude multi_image Fields {hint}",
+                    f"[info] task={task} Omitting multi_image because the separate views were unavailable. {hint}",
                     flush=True,
                 )
             n_task = 0
@@ -762,8 +698,7 @@ def main() -> None:
                                 path_relative_to=path_relative_to,
                             )
 
-                        # Options Text Regularization：
-                        # - L4-2 / L5-1：The text of the option is displayed uniformly in either Chinese or English as A/B/C/D（and docs/tasks_mini.md Unanimously.）
+
                         raw_options = list(row.get("options", []))
                         if task in ("L4-2", "L5-1") and raw_options:
                             norm_opts = []
@@ -775,7 +710,7 @@ def main() -> None:
                                 norm_opts.append(o)
                             raw_options = norm_opts
 
-                        # Translation of the text of the option (only) en），And then... key.text Form Pickup question After that, no more output alone options Fields
+
                         options = translate_options(raw_options, args.lang)
                         if options:
                             option_lines = []
@@ -784,11 +719,11 @@ def main() -> None:
                                 t = str(opt.get("text", "")).strip()
                                 if not k:
                                     continue
-                                # key.text（Example:：A. upper left / A. up）
+
                                 line = f"{k}. {t}" if t else k
                                 option_lines.append(line)
                             if option_lines:
-                                # option to be separated by space after the problem (avoids a break in line)）
+
                                 question_with_options = question.rstrip() + " " + " ".join(option_lines)
                             else:
                                 question_with_options = question
@@ -834,8 +769,7 @@ def main() -> None:
                             path_relative_to=path_relative_to,
                         )
 
-                    # Options Text Regularization：
-                    # - L4-2 / L5-1：The text of the option is displayed uniformly in either Chinese or English as A/B/C/D（and docs/tasks_mini.md Unanimously.）
+
                     raw_options = list(row.get("options", []))
                     if task in ("L4-2", "L5-1") and raw_options:
                         norm_opts = []
@@ -847,7 +781,7 @@ def main() -> None:
                             norm_opts.append(o)
                         raw_options = norm_opts
 
-                    # Translation of the text of the option (only) en），And then... key.text Form Pickup question After that, no more output alone options Fields
+
                     options = translate_options(raw_options, args.lang)
                     if options:
                         option_lines = []
@@ -856,11 +790,11 @@ def main() -> None:
                             t = str(opt.get("text", "")).strip()
                             if not k:
                                 continue
-                            # key.text（Example:：A. upper left / A. up）
+
                             line = f"{k}. {t}" if t else k
                             option_lines.append(line)
                         if option_lines:
-                            # option to be separated by space after the problem (avoids a break in line)）
+
                             question_with_options = question.rstrip() + " " + " ".join(option_lines)
                         else:
                             question_with_options = question
@@ -883,7 +817,7 @@ def main() -> None:
                     written += 1
 
             written_by_task[task] = n_task
-            print(f"[ok] task={task} Write {n_task} Article -> {target_file}")
+            print(f"[ok] task={task} Wrote {n_task} records -> {target_file}")
     finally:
         if single_fout is not None:
             single_fout.close()
@@ -891,9 +825,8 @@ def main() -> None:
     if args.output_mode == "single":
         print(f"[ok] Write Together {written} Sample strip, output file {single_out_file}")
     else:
-        print(f"[ok] Write Together {written} Sample，{len(written_by_task)} One. QA_*.jsonl Documentation (dirs) {out_root}）")
+        print(f"[ok] Wrote {written} questions to {len(written_by_task)} QA files in {out_root}.")
 
 
 if __name__ == "__main__":
     main()
-

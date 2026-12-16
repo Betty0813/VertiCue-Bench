@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-gt_l1_build.py
+"""Generate point classification, threshold, ranking and height-difference examples.
 
-According to tasks.md Medium L1 4 tasks defined from data/ Down CHM-NAIP Data generation GT And Preview。
-- We’ve got a pair of two by a name.（NAIP Prefix = CHM Remove the filename .tif And then you’re just gonna have to underline it. NAIP Date）；NAIP - Yes, sir. CHM Grid (same resolution, same size)）。
-- _Other Organiser L1-1/）、previews/、gt_l1_*.jsonl。
-- Support --no_title（No, no. RGB/CHM Title）、--n（Limit number of samples）、And one key from each task to generate the command。
+Use valid heights in meters. See docs/level_1_ground_truth.md.
 """
 
 from __future__ import annotations
@@ -33,16 +29,12 @@ from scipy import ndimage
 
 from gt_multi_image import save_multi_rgb_chm_3col
 
-# Uniform previews Output Size (Wide), High），For elimination bbox_inches="tight" The resulting width difference
+
 PREVIEW_TARGET_SIZE = (1755, 761)
 
 
 def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW_TARGET_SIZE) -> None:
-    """
-    Saved preview PNG Normalize to fixed size。
-    - If height is consistent but the width is narrower: right and left symmetry padding（- Yes, sir. target Kuan；
-    - Other (broader)/Height is different.）：Overall resize Present. target Dimensions。
-    """
+    """Normalize the rendered preview dimensions without changing the source raster."""
     tw, th = target_size
     img = mpimg.imread(out_path)
     if img.ndim == 2:
@@ -60,7 +52,7 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
     if h <= th and w <= tw:
         pad_w = tw - w
         pad_h = th - h
-        # Shorter width only right white; height not enough symmetrical white
+        # Pad on the right for width and on both sides for height.
         top = pad_h // 2
         bottom = pad_h - top
         left = 0
@@ -74,7 +66,7 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
         mpimg.imsave(out_path, out)
         return
 
-    # resize
+
     zoom_y = th / max(h, 1)
     zoom_x = tw / max(w, 1)
     img_r = ndimage.zoom(img, (zoom_y, zoom_x, 1), order=1)
@@ -88,11 +80,11 @@ def normalize_preview_png(out_path: Path, target_size: Tuple[int, int] = PREVIEW
     mpimg.imsave(out_path, out)
 
 CHM_NODATA = 65535
-# Sample screening: avoid ROI/Labels exceed images or overlaps with each other
+# Keep point markers and labels inside the preview.
 EDGE_MARGIN = 28   # Minimum pixels at the edge of the image, ensuring that red circles and letters labels do not exceed the boundary
 MIN_POINT_DIST_PX = 30   # Two minimums of the multi-point task, avoid rendering overlaps
 
-# CHM Render Colour (through CLI Overwrite）
+
 DEFAULT_CMAP = "terrain"
 CMAP_CHOICES = ["terrain", "gray", "viridis", "turbo"]
 COLORBAR_MODE_CHOICES = {"normal", "blank", "tick_shift_plus2", "tick_scale_x1_5", "tick_scale_x2"}
@@ -161,8 +153,7 @@ def _load_ablation_final_samples(
         if sid is not None:
             existing_ids.add(str(sid))
 
-    # You avoid the sample in the same way. mapping All serial numbers that have been found in the（variant_index ∪ final_index）
-    # User request: even if final jsonl , and skip all serial numbers in both fields to avoid rename overlaying the risk。
+
     blocked_indices: Set[int] = set(matched_final_indices) | set(matched_variant_indices)
 
     selected: List[Dict[str, Any]] = []
@@ -179,20 +170,12 @@ def _load_ablation_final_samples(
             break
     return selected, matched_final_indices, matched_variant_indices
 
-# ---------------------------------------------------------------------------
-# Data loading and matching discovery (no reading required by filename) files.csv）
-# ---------------------------------------------------------------------------
 
 def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
-    """
-    We’ve got a deal with the name. CHM/NAIP Match：
-      CHM:  zz_xxxxxx_yyyyyyy_YYYY-MM-DD.tif
-      NAIP: zz_xxxxxx_yyyyyyy_YYYY-MM-DD_YYYY-MM-DD.tif
-    Matching：NAIP Filename Prefix (former) 4 Paragraph) equals CHM Remove the filename .tif Behind stem。
-    """
+    """Locate corresponding CHM and NAIP chips."""
     root = root.resolve()
     tif_files = sorted(root.rglob("*.tif"))
-    # Use only data/chm/10-381/381 and data/naip/10-381/381 Data（10-381/382 and 10-381/383 For use only L5）
+
     filtered: List[Path] = []
     for p in tif_files:
         rel = str(p.relative_to(root)).replace("\\", "/")
@@ -237,12 +220,8 @@ def discover_pairs(root: Path) -> List[Tuple[Path, Path]]:
     return pairs
 
 
-# ---------------------------------------------------------------------------
-# CHM / NAIP Read and Match（NAIP Resamp to CHM Grid）
-# ---------------------------------------------------------------------------
-
 def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]:
-    """Read CHM，Returns the floating point array in the rice unit（NoData Yes. NaN）And already open dataset（Caller Close）。"""
+    """Load CHM heights in meters using the raster validity information."""
     ds = rasterio.open(chm_path)
     arr = ds.read(1).astype(np.float32)
     chm_m = np.where(arr == CHM_NODATA, np.nan, arr / 100.0)
@@ -250,7 +229,7 @@ def read_chm_meters(chm_path: Path) -> Tuple[np.ndarray, rasterio.DatasetReader]
 
 
 def read_naip_warp_to_chm(naip_path: Path, chm_ds: rasterio.DatasetReader) -> Tuple[np.ndarray, np.ndarray]:
-    """Will NAIP It’s... RGB and mask - Yes, sir. CHM . The grid and range return. rgb [H,W,3] [0,1]，valid [H,W] 0/1。"""
+    """Reproject the NAIP image onto the CHM grid before sampling."""
     with rasterio.open(naip_path) as nds:
         rgb = np.stack([nds.read(1), nds.read(2), nds.read(3)], axis=0).astype(np.float32)
         valid = nds.read(5).astype(np.uint8) if nds.count >= 5 else np.ones((nds.height, nds.width), dtype=np.uint8)
@@ -283,7 +262,7 @@ def chm_point_to_naip_pixel(
     chm_ds: rasterio.DatasetReader,
     naip_ds: rasterio.DatasetReader,
 ) -> Tuple[int, int]:
-    """CHM pixel (col, row) Match to NAIP pixel (nx, ny)。"""
+
     Tchm = chm_ds.transform
     wx, wy = Tchm * (col + 0.5, row + 0.5)
     Tnaip_inv = ~naip_ds.transform
@@ -295,12 +274,8 @@ def chm_point_to_naip_pixel(
     return (nx_i, ny_i)
 
 
-# ---------------------------------------------------------------------------
-# Preview: After the alignment RGB + CHM + Colour strips，RGB and CHM Same size, no stripes. CHM
-# ---------------------------------------------------------------------------
-
 def _chm_display_bounds(chm_m: np.ndarray) -> Tuple[float, float]:
-    """Based on Current CHM Display range for valid value calculations vmin, vmax。"""
+    """Compute display bounds separately from the measurements used for scoring."""
     valid = np.isfinite(chm_m)
     if not np.any(valid):
         return 0.0, 1.0
@@ -326,7 +301,7 @@ def _draw_l1_roi_points(
 
 
 def _format_tick_label(v: float) -> str:
-    """Format tic values into simple string (as much as possible to keep integer displays)）。"""
+
     if not np.isfinite(v):
         return ""
     vr = round(v)
@@ -336,7 +311,7 @@ def _format_tick_label(v: float) -> str:
 
 
 def _prepare_legend_dirs(out_dir: Path, enabled: bool = False) -> Optional[Dict[str, Path]]:
-    """Create as required legend2/legend3_1/legend3_2/legend3_3 Contents。"""
+
     if not enabled:
         return None
     legend_dirs = {name: out_dir / name for name in LEGEND_DIR_NAMES}
@@ -361,17 +336,7 @@ def render_preview(
     fixed_ticks: Optional[np.ndarray] = None,
     normalize_to_preview_size: bool = True,
 ) -> Optional[np.ndarray]:
-    """
-    Draw puzzles: left-hand matching RGB，right CHM + Colour strips；RGB and CHM Pixels are identical in size.。
-    points: Label -> (col, row) Yes. CHM Coordinates under the grid。
-    chm_preview_roi: Yes. True ♪ Time is on ♪ CHM Draws up ROI；default False（Only RGB Up draw）。
-    colorbar_mode:
-      - normal: Normal colorbar；
-      - blank: colorbar Row White；
-      - tick_shift_plus2: Just one. colorbar Number scale total +2m；
-      - tick_scale_x1_5: Just one. colorbar Number scale stretches to 1.5 Multiply（*1.5）；
-      - tick_scale_x2: Just one. colorbar Number scale stretches to 2 Multiply（*2）。
-    """
+
     if colorbar_mode not in COLORBAR_MODE_CHOICES:
         raise ValueError(f"Unknown colorbar_mode: {colorbar_mode}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -385,18 +350,18 @@ def render_preview(
     )
     ax_rgb, ax_chm, ax_cbar = axs
 
-    # Red ROI Circle radius (likes)），Width
+
     roi_radius = 8
     roi_lw = 2.5
 
-    # RGB（Matching and CHM With grid, direct. (col, row)）
+
     ax_rgb.imshow(np.clip(rgb_aligned, 0, 1))
     if not no_title:
         ax_rgb.set_title("RGB", fontsize=12)
     ax_rgb.axis("off")
     _draw_l1_roi_points(ax_rgb, points, roi_radius, roi_lw)
 
-    # CHM
+
     im = ax_chm.imshow(chm_m, vmin=vmin, vmax=vmax, cmap=cmap)
     if not no_title:
         ax_chm.set_title("CHM", fontsize=12)
@@ -404,7 +369,7 @@ def render_preview(
     if chm_preview_roi:
         _draw_l1_roi_points(ax_chm, points, roi_radius, roi_lw)
 
-    # Colour bar (separate, unchanged) RGB/CHM Display sizes）
+
     ticks_used: Optional[np.ndarray] = None
     if colorbar_mode == "blank":
         ax_cbar.axis("off")
@@ -420,7 +385,7 @@ def render_preview(
             ticks = np.asarray(cb.get_ticks(), dtype=np.float64)
             if ticks.size == 0:
                 ticks = np.linspace(vmin, vmax, num=5, dtype=np.float64)
-        # Filter beyond the scope of the display ticks，Promise. previews and legend* Visible tics are identical
+
         eps = 1e-9 * max(1.0, abs(vmax - vmin))
         ticks = ticks[(ticks >= vmin - eps) & (ticks <= vmax + eps)]
         if ticks.size == 0:
@@ -478,13 +443,7 @@ def _save_legend_ablation_samples(
     chm_preview_roi: bool,
     base_ticks: Optional[np.ndarray] = None,
 ) -> None:
-    """
-    Write legend Melting samples：
-    - legend2: Colour strips white；
-    - legend3_1: Temperature Total +2m；
-    - legend3_2: Temperature Total *1.5；
-    - legend3_3: Temperature Total *2。
-    """
+
     if legend_dirs is None:
         return
 
@@ -554,7 +513,7 @@ def _save_ablation_cmap_samples(
     chm_preview_roi: bool,
     enabled: bool = False,
 ) -> None:
-    """Output in Melting mode gray/viridis/turbo Three. cmap Preview puzzles for。"""
+
     if not enabled:
         return
     for folder_name, cmap_name in ABLATION_CMAP_DIR_TO_NAME.items():
@@ -573,9 +532,8 @@ def _save_ablation_cmap_samples(
         )
 
 
-# ---------------------------------------------------------------------------
-# Tools: Random sampling points, boundaries in active images/Balanced constraints
-# ---------------------------------------------------------------------------
+# Sample point locations within the allowed margins.
+
 
 def sample_valid_point(
     chm_m: np.ndarray,
@@ -583,7 +541,7 @@ def sample_valid_point(
     rng: random.Random,
     margin: int = EDGE_MARGIN,
 ) -> Optional[Tuple[int, int]]:
-    """Random one of the effective and sufficiently remote images (col, row)，Avoid labels beyond images。"""
+
     H, W = chm_m.shape
     ok = np.isfinite(chm_m) & (valid_mask == 1)
     ok[:margin, :] = False
@@ -605,7 +563,7 @@ def sample_point_set(
     min_dist_px: int = MIN_POINT_DIST_PX,
     margin: int = EDGE_MARGIN,
 ) -> Optional[List[Tuple[int, int]]]:
-    """Sample n A non-repeating, sufficiently far from the edge and far from each other. >= min_dist_px Point, back [(col,row), ...]。"""
+
     H, W = chm_m.shape
     ok = np.isfinite(chm_m) & (valid_mask == 1)
     ok[:margin, :] = False
@@ -632,17 +590,12 @@ def sample_point_set(
     return out if len(out) == n else None
 
 
-# ---------------------------------------------------------------------------
-# L1-1 Single box: a little bit A，High down a zone, balanced options
-# ---------------------------------------------------------------------------
-
-# Optional box boundary (m)），To generate options and determinations：0–2m / 2–5m / 5–10m / >10m
 BINS_L1_1 = [(0, 2), (2, 5), (5, 10), (10, 999)]
 BIN_LABELS = "ABCD"
 
 
 def _stratified_quotas(n: int, k: int) -> List[int]:
-    """Will n Open k Integer quota (former) rem Grandpa. 1），Total and Strict n。For the box/Layer Balance。"""
+
     if k <= 0:
         return []
     base = n // k
@@ -651,7 +604,7 @@ def _stratified_quotas(n: int, k: int) -> List[int]:
 
 
 def _round_robin_by_bin_l1_1(chosen: List[Dict], rng: random.Random) -> List[Dict]:
-    """Press GT Boxing, compartments, trunking back-to-back questioning merged to allow counterfactual Check order more evenly across boxes。"""
+
     queues: List[List[Dict]] = [[] for _ in range(len(BINS_L1_1))]
     gt_to_i = {k: i for i, k in enumerate(BIN_LABELS)}
     stray: List[Dict] = []
@@ -674,7 +627,7 @@ def _round_robin_by_bin_l1_1(chosen: List[Dict], rng: random.Random) -> List[Dic
 
 
 def _round_robin_yes_no_l1_2(chosen: List[Dict], rng: random.Random) -> List[Dict]:
-    """Press Yes/No Group back turn queries merged to make counterfactual Try to balance the two categories。"""
+
     yes_q: List[Dict] = []
     no_q: List[Dict] = []
     other: List[Dict] = []
@@ -700,7 +653,7 @@ def _round_robin_yes_no_l1_2(chosen: List[Dict], rng: random.Random) -> List[Dic
 
 
 def _patch_median_3x3(chm_m: np.ndarray, c: int, r: int) -> float:
-    """3×3 patch median（Ignore NaN），Cross-border auto-mute。"""
+
     H, W = chm_m.shape
     r0, r1 = max(0, r - 1), min(H, r + 2)
     c0, c1 = max(0, c - 1), min(W, c + 2)
@@ -716,9 +669,7 @@ def _circle_mask(H: int, W: int, c: int, r: int, radius_px: int) -> np.ndarray:
 
 
 def _feather_weight(mask: np.ndarray, feather_radius_px: int) -> np.ndarray:
-    """
-    ROI feather：The border is 0，Slides inward to 1（cosine Slow）。
-    """
+
     if feather_radius_px <= 0:
         return mask.astype(np.float32)
     m = mask.astype(bool)
@@ -740,10 +691,7 @@ def _bin_range_for_h_l1_1(h: float) -> Tuple[float, float]:
 def _patch_median_3x3_fixed_valid(
     chm_m: np.ndarray, baseline_valid: np.ndarray, c: int, r: int
 ) -> float:
-    """
-    3×3 patch median（Ignore NaN），And force only statistics baseline_valid==True The portrait.，
-    Make sure. baseline / flip / placebo Statistics of the same calibre (without editing) NaN/Boundary changes drifting）。
-    """
+
     H, W = chm_m.shape
     r0, r1 = max(0, r - 1), min(H, r + 2)
     c0, c1 = max(0, c - 1), min(W, c + 2)
@@ -756,17 +704,14 @@ def _patch_median_3x3_fixed_valid(
 
 
 def _candidate_bins_for_range(lo_v: float, hi_v: float, bins: List[Tuple[float, float]]) -> List[int]:
-    """
-    Give a height range [lo_v, hi_v] Returns the box index pool of possible cells containing certain values in this range with a group of compartments。
-    For inter-segmental confluence only.“Anti-Treatment”Medium Cand_global / Cand_roi Calculate。
-    """
+
     if not np.isfinite(lo_v) or not np.isfinite(hi_v):
         return []
     if hi_v < lo_v:
         lo_v, hi_v = hi_v, lo_v
     cands: List[int] = []
     for i, (lo, hi) in enumerate(bins):
-        # hi Yes. 999 Organisation +∞，This is the upper limit of the opening area.
+
         if hi_v <= lo or lo_v >= hi:
             continue
         cands.append(i)
@@ -781,14 +726,14 @@ def _bin_index(h: float) -> int:
 
 
 def _order_labels_from_values(vals: Dict[str, float]) -> Optional[List[str]]:
-    """Returns tab sequence from height to low; returns if non-limited values exist None。"""
+
     if not all(np.isfinite(float(v)) for v in vals.values()):
         return None
     return sorted(vals.keys(), key=lambda k: -float(vals[k]))
 
 
 def _order_labels_from_px(chm_m: np.ndarray, points: Dict[str, Tuple[int, int]]) -> Optional[List[str]]:
-    """Press center pixel High to low return tab sequence。"""
+
     vals = {k: float(chm_m[r, c]) for k, (c, r) in points.items()}
     return _order_labels_from_values(vals)
 
@@ -801,7 +746,7 @@ def _clamp_delta_to_colorbar_common(
     vmin: float,
     vmax: float,
 ) -> float:
-    """Constraints Delta，Make editor after ROI Active image holds [vmin, vmax]。"""
+
     m = roi_valid0 & (w0 > 1e-6) & np.isfinite(chm0)
     if not np.any(m):
         return 0.0
@@ -829,7 +774,7 @@ def build_l1_1(
     ablation: bool = False,
     counterctual: bool = False,
 ) -> None:
-    """L1-1 Single box: point A，CHM(A) Keep away from the border. Balance the samples in the boxes.。"""
+    """Generate candidates and reference records for L1-1 (point height classification)."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if ablation and (not counterctual):
@@ -846,7 +791,7 @@ def build_l1_1(
             script_dir, "L1-1", "gt_l1_1.jsonl", gt_path, n
         )
         print(
-            f"[L1-1/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L1-1/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -901,33 +846,33 @@ def build_l1_1(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L1-1/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L1-1/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L1-1/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
 
     rng = random.Random(seed)
-    # counterfactual Unqualified samples are discarded; to ensure that the final sample is sufficient, the sample collection pool is first taken
+
     oversample_factor_cf = 5 if counterctual and (n is not None and n > 0) else 1
-    # Collect candidates in boxes and then balance the sampling
+    # Collect candidates by height bin before balancing the sample.
     by_bin: Dict[int, List[Dict]] = {i: [] for i in range(len(BINS_L1_1))}
     total_pairs = len(pairs)
-    print(f"[L1-1] Start Scanning {total_pairs} One. CHM/NAIP Match…", flush=True)
+    print(f"[L1-1] Scanning {total_pairs} CHM/NAIP pairs…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
-        # If specified n And all the boxes have been sampled, and the scan is finished early.
+
         if n is not None and n > 0:
             _q = _stratified_quotas(n, len(BINS_L1_1))
             target_per = [q * oversample_factor_cf for q in _q]
             if all(len(by_bin[i]) >= target_per[i] for i in range(len(BINS_L1_1))):
-                print(f"  L1-1: Quotas are met in each compartment. {target_per}，End scan early.", flush=True)
+                print(f"  L1-1: Reached the target per bin of {target_per}, stopping the scan.", flush=True)
                 break
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
-            print(f"  L1-1: Scanned {pair_idx + 1}/{total_pairs} Match", flush=True)
+            print(f"  L1-1: Scanned {pair_idx + 1}/{total_pairs} pairs", flush=True)
         chm_m, chm_ds = read_chm_meters(chm_p)
         rgb_chm, valid_chm = read_naip_warp_to_chm(naip_p, chm_ds)
         H, W = chm_ds.height, chm_ds.width
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
 
-        # 0313 Inverse shortcut: chip-level filters, colour endpoints cannot be the only locking compartment（Cand_global Include at least 2 One. bin）
+
         vmin, vmax = _chm_display_bounds(chm_m)
         cand_global = _candidate_bins_for_range(vmin, vmax, BINS_L1_1)
         if len(cand_global) < 2:
@@ -942,7 +887,7 @@ def build_l1_1(
             h = float(chm_m[r, c])
             if np.isnan(h):
                 continue
-            # 0313 Inverse shortcut: Avoidance point A Close to Full Chart Polar（min/max A short cut for anchors）
+
             R = vmax - vmin
             delta_ext = max(0.10, 0.02 * max(R, 0.0))
             if h <= vmin + delta_ext or h >= vmax - delta_ext:
@@ -951,7 +896,7 @@ def build_l1_1(
             lo, hi = BINS_L1_1[bidx]
             if min(h - lo, hi - h) < m_margin:
                 continue
-            # Construct options: Correct bin + Random interference (same format)）
+
             options = []
             for i in range(len(BINS_L1_1)):
                 a, b = BINS_L1_1[i]
@@ -981,9 +926,9 @@ def build_l1_1(
 
         chm_ds.close()
 
-    # Balance: Minimum number per box and cut to n（Quotas with residual distribution, so that sum can be specified n）
+
     desired_total = (n if (n is not None and n > 0) else None)
-    # The pool phase is still drawn in a box-balanced manner, but counterfactual We keep more candidates to be able to fill in the next one after the disqualification.
+
     if desired_total is None:
         min_per_bin_list = [999999] * len(BINS_L1_1)
     else:
@@ -997,7 +942,7 @@ def build_l1_1(
         chosen = _round_robin_by_bin_l1_1(chosen, rng)
     else:
         rng.shuffle(chosen)
-    # baseline Non counterfactual At the same time, the original act is maintained: the final sample is n
+
     if (not counterctual) and desired_total is not None:
         chosen = chosen[:desired_total]
 
@@ -1008,7 +953,7 @@ def build_l1_1(
             return str(p)
 
     num_chosen = len(chosen)
-    print(f"[L1-1] Candidate collection complete, total {num_chosen} bars;starting writing GT And Preview…", flush=True)
+    print(f"[L1-1] Candidate collection complete, total {num_chosen} candidates. Writing references and previews.", flush=True)
 
     def _prepare_variant_dirs(root: Path):
         preview_dir = root / "previews"
@@ -1037,16 +982,11 @@ def build_l1_1(
         feather_radius_px: int = 6,
         max_up_unbounded: float = 0.6,
     ) -> Tuple[np.ndarray, float]:
-        """
-        L1-1 counterfactual：Right. A Perimeter part feather Edit Height。
-        - mode=flip：Must cross the nearest threshold，GT Change
-        - mode=placebo：It’s a different height, not a transboundary one.，GT No change
-        Back (edited_chm, edited_hA)，hA A caliber 3×3 median（Consistency with document）。
-        """
+
         def _clamp_delta_to_colorbar(
             Delta_in: float, chm0: np.ndarray, w0: np.ndarray, roi_valid0: np.ndarray
         ) -> float:
-            # Constraints 1：Edit ROI Internal（w>0 The effective image is not to be exceeded. [vmin,vmax]
+
             m = roi_valid0 & (w0 > 1e-6) & np.isfinite(chm0)
             if not np.any(m):
                 return 0.0
@@ -1069,10 +1009,9 @@ def build_l1_1(
         R = float(vmax - vmin)
         min_visible = float(max(0.5, tau * max(R, 0.0)))  # Constraints 2
 
-        # Fixed ROI Effective geometric caliber (constraint)：roi_valid_mask = roi & isfinite(chm_baseline)）
-        # Note: Point Task Statistics are 3×3 median，Same thing. baseline_valid To fix the statistical caliber.。
+
         for attempt in range(6):
-            # Try to increase delta_m / ROI Radius to meet robust verification and visibility
+            # Adjust the height change and the affected radius.
             delta_try = float(delta_m + attempt * 0.3)
             roi_r = int(roi_radius_px + (attempt // 2) * 2)
             feather_r = int(feather_radius_px + (attempt // 3))
@@ -1088,7 +1027,7 @@ def build_l1_1(
 
             if mode == "flip":
                 t = _nearest_threshold(float(h_before), [2.0, 5.0, 10.0])
-                # I’m going to stay across the border. margin，And you have to see: shift the target. max(delta_try, min_visible)
+
                 offset = float(max(delta_try, min_visible))
                 h_target = (t + offset) if (h_before < t) else (t - offset)
                 Delta = float(h_target - h_before)
@@ -1101,23 +1040,23 @@ def build_l1_1(
                     max_up = float(max(0.0, (hi - delta_try) - h_before))
                     max_down = float(max(0.0, h_before - (lo + delta_try)))
 
-                # Visible constraints: must be available |Delta| >= min_visible And not cross the border.
+                # Check that the intervention is visible within the shared display scale.
                 sign = -1.0 if (rng_local.random() < 0.5) else 1.0
                 max_safe = max_up if sign > 0 else max_down
                 max_safe = float(max(0.0, max_safe))
                 if max_safe < min_visible:
                     continue
-                # Take a larger safety margin and try to be visible.
+
                 Delta = float(sign * min(max_safe * 0.8, max_safe))
                 if abs(Delta) < min_visible:
                     Delta = float(sign * min_visible)
             else:
                 raise ValueError(f"unknown mode: {mode}")
 
-            # Constraints 1：Crop before applying Delta，And then you’re gonna stay out of the way and not do anything. clip
+
             Delta2 = _clamp_delta_to_colorbar(Delta, chm0, w, roi_valid)
             if abs(Delta2) < min_visible:
-                # Constraints 2：Change must be visible
+
                 continue
 
             chm_edit = chm0 + w * float(Delta2)
@@ -1126,7 +1065,7 @@ def build_l1_1(
                 continue
             b_after = _bin_index(float(h_after))
 
-            # Constraints 3：Strong Verify
+
             if mode == "flip" and b_after == b_before:
                 continue
             if mode == "placebo" and b_after != b_before:
@@ -1134,7 +1073,7 @@ def build_l1_1(
 
             return chm_edit, float(h_after)
 
-        # Attempt failed: discard the sample (it is up to the caller to decide whether to skip)）
+
         return chm0.copy(), float("nan")
 
     def _write_variant(root: Path, variant: str) -> None:
@@ -1172,7 +1111,7 @@ def build_l1_1(
                         vmin=float(_chm_display_bounds(item["chm_m"])[0]),
                         vmax=float(_chm_display_bounds(item["chm_m"])[1]),
                     )
-                    # If you don’t meet flip/placebo Strong verification or visibility/Cross-border restraint, drop the sample (not forcibly modified) gt）
+
                     if not np.isfinite(hA2):
                         continue
                     out_rec["height_A"] = round(float(hA2), 4)
@@ -1219,14 +1158,13 @@ def build_l1_1(
                     enabled=ablation,
                 )
 
-        print(f"[L1-1/{variant}] Done: Writing {num_chosen} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
+        print(f"[L1-1/{variant}] Done: Writing {num_chosen} records -> {gt_path}, previews -> {preview_dir}", flush=True)
 
     if not counterctual:
-        # Keep the act: written directly to out_dir (But the name of the mutant is still called) baseline）
+
         _write_variant(out_dir, "baseline")
     else:
-        # counterfactual Complementary principles：flip/placebo Any Failed, Corresponds baseline/flip/placebo All three sets.
-        # So we need to try it on the same sample at the same time. flip + placebo，Only three sets are written when both pass.。
+
 
         def _write_counterfactual_triplets(counter_root: Path) -> None:
             baseline_root = counter_root / "baseline"
@@ -1247,9 +1185,9 @@ def build_l1_1(
             flip_gt_path = flip_root / "gt_l1_1.jsonl"
             placebo_gt_path = placebo_root / "gt_l1_1.jsonl"
 
-            # Target: Final writing is sufficient desired_total（If not specified n，And try to fill all the passages in the pool.）
+
             target_total = desired_total if desired_total is not None else 999999999
-            # Box Balance: Press baseline pixel bin Count, quota with residual (sum yes) n）
+
             bin_quotas: Optional[List[int]] = None
             if desired_total is not None:
                 bin_quotas = _stratified_quotas(desired_total, len(BINS_L1_1))
@@ -1287,10 +1225,10 @@ def build_l1_1(
                         continue
                     b_base_px = _bin_index(hA_base_px)
                     if bin_quotas is not None and per_bin_written.get(b_base_px, 0) >= bin_quotas[b_base_px]:
-                        # The... bin We’ve got enough quota. Keep looking for the others. bin
+
                         continue
 
-                    # flip/placebo Independence RNG，Avoids random symbols from sequential writing
+
                     rng_flip = random.Random(seed + idx * 2 + 1)
                     rng_placebo = random.Random(seed + idx * 2 + 2)
 
@@ -1304,12 +1242,12 @@ def build_l1_1(
                     )
                     if not np.isfinite(hA_flip):
                         continue
-                    # gt/height_A Decision ROI Coordinate image element (additional requirements) 2）
+
                     hA_flip_px = float(chm_flip[rA, cA])
                     if not np.isfinite(hA_flip_px):
                         continue
                     b_flip_px = _bin_index(hA_flip_px)
-                    # flip：Request gt Flip Box (by Element Altitude)）
+
                     if b_flip_px == b_base_px:
                         continue
 
@@ -1327,11 +1265,11 @@ def build_l1_1(
                     if not np.isfinite(hA_placebo_px):
                         continue
                     b_placebo_px = _bin_index(hA_placebo_px)
-                    # placebo：Request gt Do not flip boxes (by size)）
+
                     if b_placebo_px != b_base_px:
                         continue
 
-                    # Three by: GT
+                    # Record references for all three variants.
                     out_rec_base["height_A"] = round(float(hA_base_px), 4)
                     out_rec_base["gt"] = BIN_LABELS[b_base_px]
                     f_base.write(json.dumps(out_rec_base, ensure_ascii=False) + "\n")
@@ -1346,7 +1284,7 @@ def build_l1_1(
                     out_rec_placebo["gt"] = BIN_LABELS[b_placebo_px]
                     f_placebo.write(json.dumps(out_rec_placebo, ensure_ascii=False) + "\n")
 
-                    # Three sets. previews：Use your own set. chm_m With Directory
+
                     preview_path_base = baseline_preview_dir / f"{out_id}.png"
                     preview_ticks_base = render_preview(
                         item["chm_p"],
@@ -1473,20 +1411,16 @@ def build_l1_1(
                     written += 1
                     per_bin_written[b_base_px] = per_bin_written.get(b_base_px, 0) + 1
                     if (written % 20) == 0:
-                        print(f"  counterfactual：Passed {written} Article", flush=True)
+                        print(f"  counterfactual: Passed {written} records", flush=True)
 
             print(
                 f"[L1-1/counterfactual] Achieved: by {written}/{num_chosen} Article -> {counter_root}",
                 flush=True,
             )
 
-        # out_dir I’ve got a semantic here. L1-1 _Other Organiser；counterfactual Subdirectorate name as agreed baseline/flip/placebo
+
         _write_counterfactual_triplets(out_dir)
 
-
-# ---------------------------------------------------------------------------
-# L1-2 Single point threshold: point A，Is it? > T，Positive and negative balance
-# ---------------------------------------------------------------------------
 
 def build_l1_2(
     pairs: List[Tuple[Path, Path]],
@@ -1501,7 +1435,7 @@ def build_l1_2(
     ablation: bool = False,
     counterctual: bool = False,
 ) -> None:
-    """L1-2 Single point threshold：|CHM(A)-T|>=m_margin，Positive and negative balance。T Randomly available for each sample。"""
+    """Generate candidates and reference records for L1-2 (threshold judgment)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     if ablation and (not counterctual):
         script_dir = Path(__file__).resolve().parent
@@ -1517,7 +1451,7 @@ def build_l1_2(
             script_dir, "L1-2", "gt_l1_2.jsonl", gt_path, n
         )
         print(
-            f"[L1-2/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L1-2/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -1565,10 +1499,10 @@ def build_l1_2(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L1-2/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L1-2/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L1-2/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
     desired_total = (n if (n is not None and n > 0) else None)
-    # counterfactual Unqualified samples are discarded; to ensure that the final sample is sufficient, the sample collection pool is first taken
+
     oversample_factor_cf = 5 if counterctual and desired_total is not None else 1
 
     if not counterctual:
@@ -1585,10 +1519,10 @@ def build_l1_2(
     yes_list: List[Dict] = []
     no_list: List[Dict] = []
     total_pairs = len(pairs)
-    print(f"[L1-2] Start Scanning {total_pairs} One. CHM/NAIP Match…", flush=True)
+    print(f"[L1-2] Scanning {total_pairs} CHM/NAIP pairs…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
-        # If specified n And the samples are collected in sufficient quantities, and the scan is finished earlier (Yes)/No Quotas：ceil and floor）
+
         if desired_total is not None:
             target_yes_pool = max(1, (desired_total + 1) // 2) * oversample_factor_cf
             target_no_pool = max(1, desired_total // 2) * oversample_factor_cf
@@ -1599,11 +1533,11 @@ def build_l1_2(
                 )
                 break
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
-            print(f"  L1-2: Scanned {pair_idx + 1}/{total_pairs} Match", flush=True)
+            print(f"  L1-2: Scanned {pair_idx + 1}/{total_pairs} pairs", flush=True)
         chm_m, chm_ds = read_chm_meters(chm_p)
         rgb_chm, valid_chm = read_naip_warp_to_chm(naip_p, chm_ds)
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
-        # 0313 Anti-shortcut: threshold T ♪ To fall ♪ [0,14] And the color bars [vmin,vmax] To avoid asking questions outside the colour strip. T
+
         vmin, vmax = _chm_display_bounds(chm_m)
         T_lo = max(0, int(math.floor(vmin)))
         T_hi = min(14, int(math.ceil(vmax)))
@@ -1619,7 +1553,7 @@ def build_l1_2(
             h = float(chm_m[r, c])
             if np.isnan(h):
                 continue
-            # Random threshold T（Integer meters），Yes. [0,14]∩[vmin,vmax] Inline random selection to make the answer clear and within colour strip
+
             T = rng.randint(T_lo, T_hi)
             if abs(h - T) < m_margin:
                 continue
@@ -1641,8 +1575,7 @@ def build_l1_2(
             break
         chm_ds.close()
 
-    # Balance: Yes/No Every one. ceil(n/2) and floor(n/2)；counterfactual Down with L1-1 Unanimously sampled candidate pool（oversample_factor_cf），
-    # ♪ To flip/placebo After a lot of dumping, we can still get the target. n And keep it that way./No quota。
+
     rng.shuffle(yes_list)
     rng.shuffle(no_list)
     chosen = []
@@ -1676,7 +1609,7 @@ def build_l1_2(
             return str(p)
 
     num_chosen = len(chosen)
-    print(f"[L1-2] Candidate collection complete, total {num_chosen} bars;starting writing GT And Preview…", flush=True)
+    print(f"[L1-2] Candidate collection complete, total {num_chosen} candidates. Writing references and previews.", flush=True)
     if not counterctual:
         with open(gt_path, "w", encoding="utf-8") as f_gt:
             for idx, item in enumerate(chosen):
@@ -1736,10 +1669,10 @@ def build_l1_2(
                     chm_preview_roi=chm_preview_roi,
                     enabled=ablation,
                 )
-        print(f"[L1-2] Done: Writing {num_chosen} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
+        print(f"[L1-2] Done: Writing {num_chosen} records -> {gt_path}, previews -> {preview_dir}", flush=True)
         return
 
-    # ---------------- counterfactual for L1-2 ----------------
+    # Generate counterfactual variants.
     def _prepare_variant_dirs(root: Path):
         preview_dir = root / "previews"
         multi_rgb_dir = root / "multi_image" / "rgb"
@@ -1764,11 +1697,7 @@ def build_l1_2(
         roi_radius_px: int = 8,
         feather_radius_px: int = 6,
     ) -> Tuple[np.ndarray, float]:
-        """
-        L1-2 counterfactual（Follow L1-1 Additional constraints）：
-        - edit/Force Validation Use 3×3 median Calculator
-        - Back (edited_chm, hA_after_median)；Failed to return (base_copy, nan)
-        """
+
         def _clamp_delta_to_colorbar(
             Delta_in: float, chm0: np.ndarray, w0: np.ndarray, roi_valid0: np.ndarray
         ) -> float:
@@ -1811,7 +1740,7 @@ def build_l1_2(
                 h_target = (T - offset) if side_before else (T + offset)
                 Delta = float(h_target - h_before)
             elif mode == "placebo":
-                # Remains at the same side of the threshold and at least off the threshold delta_try；And it’s for visibility.
+
                 if side_before:
                     max_down = float(max(0.0, h_before - (T + delta_try)))
                     if max_down < min_visible:
@@ -1884,7 +1813,7 @@ def build_l1_2(
                 if written >= target_total:
                     break
                 h_img, w_img = item["chm_m"].shape
-                # threshold_T Fixed from baseline record
+                # Use the same threshold as in the baseline question.
                 T = float(item["rec"].get("threshold_T"))
                 points = {"A": tuple(item["rec"]["roi"]["A"])}
                 cA, rA = points["A"]
@@ -2103,7 +2032,7 @@ def build_l1_2(
                 else:
                     written_no += 1
                 if (written % 20) == 0:
-                    print(f"  L1-2/counterfactual：Passed {written} Article", flush=True)
+                    print(f"  L1-2/counterfactual: Passed {written} records", flush=True)
 
         print(
             f"[L1-2/counterfactual] Achieved: by {written}/{num_chosen} Article -> {counter_root}",
@@ -2112,10 +2041,6 @@ def build_l1_2(
 
     _write_counterfactual_triplets(out_dir)
 
-
-# ---------------------------------------------------------------------------
-# L1-3 Sort Four Points：A,B,C,D Strictly single, right order.
-# ---------------------------------------------------------------------------
 
 def build_l1_3(
     pairs: List[Tuple[Path, Path]],
@@ -2131,7 +2056,7 @@ def build_l1_3(
     ablation: bool = False,
     counterctual: bool = False,
 ) -> None:
-    """L1-3 Sort of four points: four points. CHM Strictly single, in order of height to low。"""
+    """Generate candidates and reference records for L1-3 (height ranking)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     desired_total = (n if (n is not None and n > 0) else None)
     oversample_factor_cf = 5 if counterctual and desired_total is not None else 1
@@ -2149,7 +2074,7 @@ def build_l1_3(
             script_dir, "L1-3", "gt_l1_3.jsonl", gt_path, n
         )
         print(
-            f"[L1-3/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L1-3/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -2197,16 +2122,16 @@ def build_l1_3(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L1-3/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L1-3/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L1-3/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
     rng = random.Random(seed)
     candidates: List[Dict[str, Any]] = []
     total_pairs = len(pairs)
-    print(f"[L1-3] Start Scanning {total_pairs} One. CHM/NAIP Matching (target sample number): {n or 'No limit.'}）…", flush=True)
+    print(f"[L1-3] Scanning {total_pairs} CHM/NAIP pairs (target count: {n or 'No limit.'})…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
-            print(f"  L1-3: Scanned {pair_idx + 1}/{total_pairs} Match", flush=True)
+            print(f"  L1-3: Scanned {pair_idx + 1}/{total_pairs} pairs", flush=True)
         if desired_total is not None and len(candidates) >= desired_total * oversample_factor_cf:
             break
         chm_m, chm_ds = read_chm_meters(chm_p)
@@ -2221,17 +2146,12 @@ def build_l1_3(
         if any(np.isnan(h) for h in heights):
             chm_ds.close()
             continue
-        # Sort: High to Low
+        # Rank points from highest to lowest.
         order = sorted(range(4), key=lambda i: -heights[i])
         for i in range(3):
             if heights[order[i]] - heights[order[i + 1]] < delta_margin:
                 break
         else:
-            def _rel(p: Path) -> str:
-                try:
-                    return str(p.relative_to(data_root))
-                except ValueError:
-                    return str(p)
             labels = ["A", "B", "C", "D"]
             roi = {labels[i]: list(pts[i]) for i in range(4)}
             order_labels = [labels[order[i]] for i in range(4)]
@@ -2253,7 +2173,7 @@ def build_l1_3(
     if (not counterctual) and desired_total is not None:
         chosen = chosen[:desired_total]
     num_chosen = len(chosen)
-    print(f"[L1-3] Candidate collection complete, total {num_chosen} bars;starting writing GT And Preview…", flush=True)
+    print(f"[L1-3] Candidate collection complete, total {num_chosen} candidates. Writing references and previews.", flush=True)
 
     def _rel(p: Path) -> str:
         try:
@@ -2392,7 +2312,7 @@ def build_l1_3(
                     naip_path=item["naip_p"], rgb_aligned=item["rgb_chm"], chm_m=item["chm_m"],
                     points=points_dict, no_title=no_title, chm_preview_roi=chm_preview_roi, enabled=ablation,
                 )
-        print(f"[L1-3] Done: Writing {len(chosen)} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
+        print(f"[L1-3] Done: Writing {len(chosen)} records -> {gt_path}, previews -> {preview_dir}", flush=True)
         return
 
     baseline_root = out_dir / "baseline"
@@ -2486,14 +2406,9 @@ def build_l1_3(
                     chm_preview_roi=chm_preview_roi, enabled=ablation,
                 )
             written += 1
-    print(f"[L1-3/counterfactual] Achieved: by {written}/{num_chosen} Article -> {out_dir}", flush=True)
+    print(f"[L1-3/counterfactual] Achieved: by {written}/{num_chosen} records -> {out_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
-# L1-4 Difference Sub-Box：A、B Two points, height falls into a certain area.
-# ---------------------------------------------------------------------------
-
-# Difference Sub-Box：0–1m / 1–3m / 3–5m / >5m
 DIFF_BINS_L1_4 = [(0, 1), (1, 3), (3, 5), (5, 999)]
 DIFF_LABELS = "ABCD"
 
@@ -2525,7 +2440,7 @@ def build_l1_4(
     ablation: bool = False,
     counterctual: bool = False,
 ) -> None:
-    """L1-4 Difference Sub-Box：|CHM(A)-CHM(B)| Clear the border. Balance the range box.。"""
+    """Generate candidates and reference records for L1-4 (height difference classification)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     desired_total = (n if (n is not None and n > 0) else None)
     oversample_factor_cf = 5 if counterctual and desired_total is not None else 1
@@ -2543,7 +2458,7 @@ def build_l1_4(
             script_dir, "L1-4", "gt_l1_4.jsonl", gt_path, n
         )
         print(
-            f"[L1-4/ablation] final candidate {len(selected_rows)} Bar (Jumping) matched final={len(matched_f)}, matched variant={len(matched_v)}）",
+            f"[L1-4/ablation] final candidate {len(selected_rows)} candidates (matched main={len(matched_f)}, matched variant={len(matched_v)})",
             flush=True,
         )
         with open(gt_path, "a", encoding="utf-8") as f_gt:
@@ -2591,15 +2506,15 @@ def build_l1_4(
                 )
                 if (idx + 1) % 20 == 0 or idx == 0 or idx == len(selected_rows) - 1:
                     print(f"  L1-4/ablation: Added {idx + 1}/{len(selected_rows)}", flush=True)
-        print(f"[L1-4/ablation] Completed: Additional {len(selected_rows)} Article -> {gt_path}", flush=True)
+        print(f"[L1-4/ablation] Completed: Additional {len(selected_rows)} records -> {gt_path}", flush=True)
         return
     rng = random.Random(seed)
     by_bin: Dict[int, List[Dict]] = {i: [] for i in range(len(DIFF_BINS_L1_4))}
     total_pairs = len(pairs)
-    print(f"[L1-4] Start Scanning {total_pairs} One. CHM/NAIP Match…", flush=True)
+    print(f"[L1-4] Scanning {total_pairs} CHM/NAIP pairs…", flush=True)
 
     for pair_idx, (chm_p, naip_p) in enumerate(rng.sample(pairs, total_pairs)):
-        # If specified n And the difference compartments collect enough samples to finish the scan earlier.
+
         if desired_total is not None:
             _q = _stratified_quotas(desired_total, len(DIFF_BINS_L1_4))
             target_per = [q * oversample_factor_cf for q in _q]
@@ -2607,20 +2522,20 @@ def build_l1_4(
                 print(f"  L1-4: At least in the differential compartments. {target_per} Bar, finish the scan early.", flush=True)
                 break
         if (pair_idx + 1) % 100 == 0 or pair_idx == 0:
-            print(f"  L1-4: Scanned {pair_idx + 1}/{total_pairs} Match", flush=True)
+            print(f"  L1-4: Scanned {pair_idx + 1}/{total_pairs} pairs", flush=True)
         chm_m, chm_ds = read_chm_meters(chm_p)
         rgb_chm, valid_chm = read_naip_warp_to_chm(naip_p, chm_ds)
         valid_mask = (np.isfinite(chm_m) & (valid_chm == 1)).astype(np.uint8)
 
-        # 0313 Anti-Treatment C1：Chip-level filter, color strip range R The answer cannot be determined only.）
+
         vmin, vmax = _chm_display_bounds(chm_m)
         R = vmax - vmin
-        delta_R = 0.10  # Recommended level：1.0 + δ_R
+        delta_R = 0.10
         if R < 1.0 + delta_R:
             chm_ds.close()
             continue
 
-        # Same one. chip Multiple attempts to sample points inside (A,B)，Avoid“One end sticker vmin、One end sticker vmax”A short cut for anchors
+
         success = False
         for _ in range(40):
             pts = sample_point_set(2, chm_m, valid_mask, rng, min_dist_px=min_dist_px)
@@ -2631,7 +2546,7 @@ def build_l1_4(
             if np.isnan(h1) or np.isnan(h2):
                 continue
 
-            # 0313 Anti-Treatment C2：Ban one end paste vmin、Another end vmax The polar point is right
+
             h_min = min(h1, h2)
             h_max = max(h1, h2)
             delta_ext = max(0.10, 0.02 * max(R, 0.0))
@@ -2694,7 +2609,7 @@ def build_l1_4(
         chosen = chosen[:desired_total]
 
     num_chosen = len(chosen)
-    print(f"[L1-4] Candidate collection complete, total {num_chosen} bars;starting writing GT And Preview…", flush=True)
+    print(f"[L1-4] Candidate collection complete, total {num_chosen} candidates. Writing references and previews.", flush=True)
     def _rel(p: Path) -> str:
         try:
             return str(p.relative_to(data_root))
@@ -2849,7 +2764,7 @@ def build_l1_4(
                     naip_path=item["naip_p"], rgb_aligned=item["rgb_chm"], chm_m=item["chm_m"],
                     points=points, no_title=no_title, chm_preview_roi=chm_preview_roi, enabled=ablation,
                 )
-        print(f"[L1-4] Done: Writing {len(chosen)} Article -> {gt_path}, previews -> {preview_dir}", flush=True)
+        print(f"[L1-4] Done: Writing {len(chosen)} records -> {gt_path}, previews -> {preview_dir}", flush=True)
         return
 
     baseline_root = out_dir / "baseline"
@@ -2961,42 +2876,41 @@ def build_l1_4(
             written += 1
             per_bin_written[b_base] += 1
             if (written % 20) == 0:
-                print(f"  L1-4/counterfactual：Passed {written} Article", flush=True)
-    print(f"[L1-4/counterfactual] Achieved: by {written}/{num_chosen} Article -> {out_dir}", flush=True)
+                print(f"  L1-4/counterfactual: Passed {written} records", flush=True)
+    print(f"[L1-4/counterfactual] Achieved: by {written}/{num_chosen} records -> {out_dir}", flush=True)
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
+
 
 def _abs_path(p: str) -> Path:
     return Path(p).resolve()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="L1 Four missions GT and preview generation (press CHM/NAIP The title agreed to find the pair.）")
-    parser.add_argument("--data", type=_abs_path, default=None, help="data Directory (for default scripts from directory) ../data）")
-    parser.add_argument("--out_root", type=_abs_path, default=None, help="Output Root Directory (Default) data Same level. data/gt_l1_output）")
-    parser.add_argument("--n", type=int, default=None, help="Maximum number of samples per task generated, default all")
-    parser.add_argument("--no_title", action="store_true", help="No preview RGB/CHM Title")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=_abs_path, default=None, help="Directory containing the source CHM and NAIP chips.")
+    parser.add_argument("--out_root", type=_abs_path, default=None, help="Destination for reference files and rendered images.")
+    parser.add_argument("--n", type=int, default=None, help="Maximum number of examples per task.")
+    parser.add_argument("--no_title", action="store_true", help="Omit titles from the rendered previews.")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="CHM/Colour Scheme")
+    parser.add_argument("--cmap", type=str, default=DEFAULT_CMAP, choices=CMAP_CHOICES, help="Colormap for the rendered height layer.")
     parser.add_argument(
         "--counterfactual",
         "--counterctual",
         dest="counterctual",
         action="store_true",
-        help="Yeah. L1 Four task generation counterfactual：Generate under task directory baseline/flip/placebo Three sets of subdirectories (two spelling equivalents)）",
+        help="Generate the supported counterfactual variants.",
     )
     parser.add_argument(
         "--ablation",
         action="store_true",
-        help="Enable Melting Output：legend2/legend3_1/legend3_2/legend3_3 + gray/viridis/turbo",
+        help="Render presentation variants using existing reference records.",
     )
     parser.add_argument(
         "--chm_preview_roi",
         action="store_true",
-        help="Preview of CHM Draws up ROI（Default: Only RGB Up draw）",
+        help="Select the CHM region shown in the preview.",
     )
 
     sub = parser.add_subparsers(dest="task", required=True)
@@ -3018,7 +2932,7 @@ def main():
     pairs = discover_pairs(data_root)
     if not pairs:
         raise SystemExit("No one found CHM/NAIP Match, please check. data Down chm/ and naip/ Directory and filename format")
-    print(f"Loaded {len(pairs)} One. CHM/NAIP pairing;out directory: {out_root}", flush=True)
+    print(f"Loaded {len(pairs)} CHM/NAIP pairs. Output directory: {out_root}", flush=True)
 
     n = getattr(args, "n", None) or args.n
     no_title = getattr(args, "no_title", False) or args.no_title

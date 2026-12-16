@@ -1,4 +1,4 @@
-"""Parse only the final assistant content sent to the AE-4 Python executor."""
+"""Parse only the final assistant content sent to the Python executor."""
 import re
 from typing import NamedTuple
 

@@ -13,7 +13,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 TASKS = ("L5-1", "L5-2", "L5-3")
-KINDS = ("Correct", "Semantic Only", "Geometry Only", "Neither", "Wrong Both Satisfied", "Unclassifiable")
+KINDS = ("Correct", "Semantic Only", "Geometry Only", "Neither", "Geometry Unverified")
 SEM, GEO = KINDS[1:3]
 TAG = re.compile(r"<\s*answer\s*>(.*?)</\s*answer\s*>",re.I|re.S)
 OPEN_TAG = re.compile(r"<\s*answer\b",re.I)
@@ -132,17 +132,20 @@ def run_reviewed(output, candidate_file, run_manifest):
     by_task = defaultdict(list)
     for qid, options in by_question.items():
         for label, row in options.items():
+            if label == row["final_gt"]:
+                continue
             if row["geometry_after"].strip().lower() in {"false", "0", "failed"} and row["deviation_after"]:
                 by_task[row["task"]].append((qid, label, float(row["deviation_after"])))
     splits = {}
     for task, rows in by_task.items():
         middle = float(np.median([r[2] for r in rows]))
         splits[task] = {
-            side: {(qid, label) for qid, label, value in rows if (value <= middle) == lower}
+            side: {(qid, label) for qid, label, value in rows if (value < middle) == lower}
             for side, lower in (("lower", True), ("higher", False))
         }
 
     for run in json.loads(run_manifest.read_text(encoding="utf-8"))["runs"]:
+        run_start = len(deviations)
         folder = Path(run["path"])
         submitted = {}
         for task in TASKS:
@@ -185,6 +188,25 @@ def run_reviewed(output, candidate_file, run_manifest):
                     deviations.append(dict(model=model,condition=condition,task=scope,deviation=side,
                         analyzed_questions=len(parsed),observed=observed,expected=expected,
                         observed_over_expected=observed/expected if expected else None))
+
+        # Average subtask O/E ratios using the number of parsed answers as weights.
+        task_rows = deviations[run_start:]
+        for side in ("lower", "higher"):
+            rows = [r for r in task_rows
+                    if r["deviation"] == side and r["analyzed_questions"] > 0]
+            total = sum(r["analyzed_questions"] for r in rows)
+            ratio = None
+            if total and all(r["expected"] > 0 for r in rows):
+                ratio = sum(
+                    r["observed_over_expected"] * r["analyzed_questions"]
+                    for r in rows
+                ) / total
+            deviations.append(dict(
+                model=model, condition=condition, task="L5", deviation=side,
+                analyzed_questions=total, observed=None, expected=None,
+                observed_over_expected=ratio,
+            ))
+
     output.mkdir(parents=True,exist_ok=False)
     csv_write(output/"outcome_counts.csv",analyses)
     csv_write(output/"candidate_opportunity.csv",selections)

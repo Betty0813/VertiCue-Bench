@@ -1,45 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-analyze_bins_and_thresholds.py
+"""Summarize source measurements for bin and threshold analysis.
 
-Based on complete data set (all under specified directory) CHM Statistics：
-1. Absolute height compartment（L1-1、L2-1）：Point height with ROI Average distribution → Bitwise → Rounded boundary → Balance check
-2. L2-1 Median box: with target ROI Slide window of the same size calculates full data ROI Median Agent Distribution → Bitwise（25%/50%/75%/90%）And press 1m/0.5m Number of foot frequency → (a) The round is an integer boundary that can be explained; ROI Dimensions with L2-1 Unanimously and output the records
-3. Difference Sub-Box（L1-4）：Disparity distribution of points to height → Level of difference → Rounded boundary
-4. L1-2 Threshold range: determined by intermediate compartments“Subject Distribution Candidate Range”，Sifting of valid integer thresholds
-
-Usage：
-  python scripts/analyze_bins_and_thresholds.py --chm_dir /path/to/data/chm/10-381/381
-  python scripts/analyze_bins_and_thresholds.py   # default chm_dir Yes. data/chm/10-381/381
-  python scripts/analyze_bins_and_thresholds.py --out report.json   # Write the full result JSON
-
-Final Output Description：
-  - Absolute height compartment（L1-1 / L2-1 Mean）：Point height with ROI Averages of points, rounded boundaries, sample size per plate, ratio of proximity to boundary
-  - L2-1 Median box: used ROI Dimensions (with gt_l2_build Unanimously.）、ROI The split point of the medium-digit proxy distribution（25/50/75/90%）、Press 1m Frequency distribution of lengths, block boundaries and block counts
-  - Difference Sub-Box（L1-4）：Point-to-high split point, rounded boundary, sample size per slot
-  - L1-2 Valid thresholds: main distribution candidate range, list of valid integer thresholds and by 1m Number of points of length
-
-Overall Logic Determination 1：
-  - Count the overall height and set the candidate boundaries accordingly.
-  - And then we’ll split the absolute heights into the differentials.、L1-2 Thresholds for data statistics
-  - Last moderate round to get an integer boundary that can be explained
-  - And then we get the absolute height compartment.（0/2/5/10）、Difference Sub-Box（0/1/3/5）、L1-2/L2-2 threshold（0-14）
-  - Adding a confluence limit, absolute and differential compartments to the threshold for counter-tightness filtering【tasks.md It’s...《0313 Anti-threshold measures》】
-
-Overall Logic Determination 2：
-  - Calculate 5.4 thinking Determine the data needed for the median box and give a given step as 1%1 %1）
-  - Use 5.4 thinking Determine the median box【L2-1】（0/1/2/5）、Determine the range of high-value-share threshold candidates【L2-4】（6-10）
-
-Overall Logic Determination 3：
-  - L3-1(L3-1 Special structural rules.md & L3-1 List of data for special structure records.md):All special structures are extracted from the same relative rules within the sample, and the only dominant example is obtained through maximum connectivity or peaks, thereby ensuring that the L3-1 Always checking.“Lead structural positioning”Not absolute threshold classification。
-  - L3-3(L3-3 Special structural rules.md & L3-3 List of data for special structure records.md):All special structures are extracted according to the relative rules within the uniform sample, but L3-3 Discontinuation of attention to individual dominant cases and comparison of the overall distribution of the entire structure among the four quadrants。
+Consult the task builders for the bins used in the release.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import random
 from pathlib import Path
 from typing import List, Tuple
@@ -48,28 +16,28 @@ import numpy as np
 import rasterio
 
 CHM_NODATA = 65535
-# and gt_l1_build Unanimous edges/Distance constraint, used for L1-2 Valid threshold determination
+# Use the L1 sampling margins when checking candidate thresholds.
 EDGE_MARGIN = 28
 MIN_POINT_DIST_PX = 30
 M_MARGIN_DEFAULT = 0.5
 
-# L2-1 Use ROI Edge (with gt_l2_build.ROI_SIZE Unanimously.），The slide window of the median box is the same
+
 ROI_SIZE_L2_1 = 64
 
-# Explanatory integer border candidate (m)），Range by crown height 0–60m Design (last stage by bounds_to_bins Use max_open Completion）
+
 CANDIDATE_ABS_BOUNDS = [0, 2, 5, 8, 10, 15, 20, 25, 30, 40, 50, 60]
 CANDIDATE_DIFF_BOUNDS = [0, 1, 2, 3, 5, 8, 10, 15, 20, 25, 30]
 
 
 def read_chm_meters(path: Path) -> np.ndarray:
-    """Read CHM Floating Point Group for Mi Unit，NoData Yes. NaN。"""
+    """Load CHM heights in meters using the raster validity information."""
     with rasterio.open(path) as ds:
         arr = ds.read(1).astype(np.float32)
     return np.where(arr == CHM_NODATA, np.nan, arr / 100.0)
 
 
 def collect_point_heights(chm_dir: Path, max_pixels_per_file: int = 50000, seed: int = 42) -> np.ndarray:
-    """Collects the full data set for effective meta-altitude (each file can be sampled to control memory)）。"""
+
     rng = random.Random(seed)
     tifs = sorted(Path(chm_dir).rglob("*.tif"))
     if not tifs:
@@ -91,7 +59,7 @@ def collect_point_heights(chm_dir: Path, max_pixels_per_file: int = 50000, seed:
 
 
 def collect_roi_means(chm_dir: Path, roi_size: int = 64, max_rois_per_file: int = 200, seed: int = 42) -> np.ndarray:
-    """Collect a full data set ROI Mean (Sliding Window, Long Step)=roi_size，Only keep the effective image ratio ROI）。"""
+
     rng = random.Random(seed)
     tifs = sorted(Path(chm_dir).rglob("*.tif"))
     all_means = []
@@ -124,7 +92,7 @@ def collect_roi_medians(
     valid_ratio_min: float = 0.95,
     seed: int = 42,
 ) -> np.ndarray:
-    """Collect a full data set ROI Median (with L2-1 The same size slides the window, the length of the step.=roi_size，Only keep the effective image ratio ROI）。For L2-1 Agent distribution of medium slots。"""
+
     rng = random.Random(seed)
     tifs = sorted(Path(chm_dir).rglob("*.tif"))
     all_medians = []
@@ -156,7 +124,7 @@ def collect_height_differences(
     margin: int = EDGE_MARGIN,
     seed: int = 42,
 ) -> np.ndarray:
-    """Collecting full data sets for height |h1-h2|（Random sampling point for each file）。"""
+
     rng = random.Random(seed)
     tifs = sorted(Path(chm_dir).rglob("*.tif"))
     all_diffs = []
@@ -193,7 +161,7 @@ def collect_height_differences(
 
 
 def round_to_candidates(percentiles: List[float], candidates: List[float]) -> List[float]:
-    """Round the position to the candidate boundary (take the closest candidate, re-do and sort）。"""
+
     out = []
     for q in percentiles:
         best = min(candidates, key=lambda c: abs(c - q))
@@ -203,7 +171,7 @@ def round_to_candidates(percentiles: List[float], candidates: List[float]) -> Li
 
 
 def bounds_to_bins(bounds: List[float], max_open: float = 999.0) -> List[Tuple[float, float]]:
-    """Convert boundary list to closed left open area list with last file (last, max_open)。"""
+
     if len(bounds) < 2:
         return []
     bins = []
@@ -215,7 +183,7 @@ def bounds_to_bins(bounds: List[float], max_open: float = 999.0) -> List[Tuple[f
 
 
 def count_per_bin(values: np.ndarray, bins: List[Tuple[float, float]]) -> List[int]:
-    """Statistics values Number of hits per block (left closed right open)）。"""
+
     counts = []
     for lo, hi in bins:
         if hi > 900:
@@ -231,7 +199,7 @@ def analyze_absolute_bins(
     roi_means: np.ndarray,
     quantiles: List[float] = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9],
 ) -> dict:
-    """Absolute height: Bitwise → Rounded boundary → Sample sizes and proportion near the boundary。"""
+
     result = {"point": None, "roi_mean": None}
     for name, arr in [("point", point_heights), ("roi_mean", roi_means)]:
         if arr is None or len(arr) == 0:
@@ -245,7 +213,7 @@ def analyze_absolute_bins(
         bins = bounds_to_bins(rounded, max_open=1000.0)
         counts = count_per_bin(arr, bins)
         n_total = np.sum(np.isfinite(arr))
-        # Near the border: at any distance < 0.5m Samples of the sample
+        # Count observations close to a bin boundary.
         near_bound = 0.0
         for lo, hi in bins:
             if hi < 900:
@@ -269,14 +237,14 @@ def analyze_diff_bins(
     quantiles: List[float] = [0.25, 0.5, 0.75, 0.9],
     min_upper_first: float = 0.5,
 ) -> dict:
-    """Difference box: distribution of altitude → Circle boundary (the upper limit of the first line can be set to avoid error scale)）。"""
+
     if diffs is None or len(diffs) == 0:
         return {}
     pvals = np.percentile(diffs, [q * 100 for q in quantiles])
     rounded = round_to_candidates(pvals.tolist(), CANDIDATE_DIFF_BOUNDS)
     rounded = [0] + [x for x in rounded if 0 < x]
     rounded = sorted(set(rounded))
-    # If the upper limit of the first tranche is too small (below the error measure)），And up to min_upper_first，Avoid noise domination
+
     if len(rounded) >= 2 and rounded[1] < min_upper_first:
         rest = [x for x in rounded if x >= min_upper_first]
         rounded = [0] + rest if rest else [0, 2, 5, 10, 20]
@@ -310,10 +278,7 @@ def analyze_l2_1_median_bins(
     step_1m: float = 1.0,
     step_0_5m: float = 0.5,
 ) -> dict:
-    """
-    L2-1 Median box: with target ROI Slide window with the same size ROI Median Agent Distribution，
-    Form a box of integer boundaries by object range and by split point circle; and output the partition points and press 1m/0.5m Frequency distribution of lengths。
-    """
+
     arr = roi_medians[np.isfinite(roi_medians)]
     if len(arr) < 2:
         return {"error": "ROI Insufficient median sample", "roi_size_pixels": roi_size}
@@ -323,7 +288,7 @@ def analyze_l2_1_median_bins(
     pvals = np.percentile(arr, [q * 100 for q in quantiles])
     percentiles_raw = {q: float(pvals[i]) for i, q in enumerate(quantiles)}
 
-    # Press 1m Long-range number of steps (left to right closed) (0,1], (1,2], ...）
+
     h_max_1 = int(np.ceil(overall_max))
     freq_1m = []
     for lo in range(0, h_max_1):
@@ -331,7 +296,7 @@ def analyze_l2_1_median_bins(
         count = int(np.sum((arr > lo) & (arr <= hi)))
         freq_1m.append({"interval": f"({lo},{hi}]", "lo": lo, "hi": hi, "count": count})
 
-    # Press 0.5m Long-range number of steps (left to right closed) (0,0.5], (0.5,1], ...）
+
     n_steps_05 = max(1, int(np.ceil((overall_max - 0) / step_0_5m)))
     freq_0_5m = []
     for i in range(n_steps_05):
@@ -340,7 +305,7 @@ def analyze_l2_1_median_bins(
         count = int(np.sum((arr > lo) & (arr <= hi)))
         freq_0_5m.append({"interval": f"({lo},{hi}]", "lo": lo, "hi": hi, "count": count})
 
-    # Subject range: rounded to explain integer boundaries by a bit
+    # Round candidate boundaries within the central range.
     rounded = round_to_candidates(pvals.tolist(), CANDIDATE_ABS_BOUNDS)
     rounded = [0] + [x for x in rounded if 0 < x]
     rounded = sorted(set(rounded))
@@ -376,13 +341,7 @@ def analyze_l1_2_thresholds(
     min_count_each_side: int = 100,
     max_imbalance_ratio: float = 3.0,
 ) -> dict:
-    """
-    L1-2 Valid threshold: determined first“Subject Distribution Candidate Range”，And then screen the valid integer in that range. T。
 
-    Subject distribution range: use intermediate partitions (e.g., p25–p90）Cover most samples and make candidates T Only in the last few days.
-    The main part of the distribution, avoids the threshold falling into a very small long tail area of the sample. T，Reservations meet
-    |h-T|>=m_margin That’s right./Qualified and balanced negative samples T List as valid threshold。
-    """
     arr = point_heights[np.isfinite(point_heights)]
     if len(arr) < 2 * min_count_each_side:
         return {"error": "Insufficient number of points"}
@@ -391,10 +350,10 @@ def analyze_l1_2_thresholds(
     lo_q, hi_q = main_distribution_quantiles
     t_lo = float(np.percentile(arr, lo_q * 100))
     t_hi = float(np.percentile(arr, hi_q * 100))
-    # Subject distribution candidate range: integer range for middle-segment, avoid T ♪ Falling into the long tail ♪
+
     t_min = max(0, int(np.floor(t_lo)))
     t_max = int(np.ceil(t_hi))
-    # Samples in the area (falling) [t_lo, t_hi] %1 of the size of the image）
+
     frac_in_range = float(np.sum((arr >= t_lo) & (arr <= t_hi))) / len(arr)
     valid_T = []
     for T in range(t_min, t_max + 1):
@@ -412,7 +371,7 @@ def analyze_l1_2_thresholds(
                 "n_no": n_no,
                 "ratio": round(r, 2),
             })
-    # Step in length 1 Count points between altitude zones: add altitude first 0 , and close left to right (0,1], (1,2], ...
+    # Count samples in one-meter intervals.
     h_max = int(np.ceil(overall_max))
     step1_bins = []
     count_0 = int(np.sum(arr == 0))
@@ -440,17 +399,17 @@ def analyze_l1_2_thresholds(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Based on completeness CHM Dataset analysis box boundary with L1-2 Valid threshold")
+    parser = argparse.ArgumentParser(description=__doc__)
     default_chm = (__import__("pathlib").Path(__file__).resolve().parents[1] / 'data/chm/10-381/381')
-    parser.add_argument("--chm_dir", type=Path, default=default_chm, help="CHM Contents (includes) .tif）")
-    parser.add_argument("--max_pixels_per_file", type=int, default=50000, help="Maximum number of mimeas per file")
-    parser.add_argument("--max_rois_per_file", type=int, default=200, help="Maximum per file ROI Count（L2-1）")
-    parser.add_argument("--n_diff_pairs_per_file", type=int, default=3000, help="Logarithm per Document（L1-4）")
-    parser.add_argument("--m_margin", type=float, default=M_MARGIN_DEFAULT, help="L1-2 Minimum distance from threshold (m)）")
+    parser.add_argument("--chm_dir", type=Path, default=default_chm, help="Source directory for canopy height rasters.")
+    parser.add_argument("--max_pixels_per_file", type=int, default=50000, help="Maximum number of pixel values sampled per raster.")
+    parser.add_argument("--max_rois_per_file", type=int, default=200, help="Maximum number of regions sampled per raster.")
+    parser.add_argument("--n_diff_pairs_per_file", type=int, default=3000, help="Number of point pairs sampled per raster.")
+    parser.add_argument("--m_margin", type=float, default=M_MARGIN_DEFAULT, help="Exclusion margin around a threshold, in meters.")
     parser.add_argument("--main_quantiles", type=float, nargs=2, default=[0.25, 0.99], metavar=("LO", "HI"),
-                        help="L1-2 Main Distribution Division, only candidates are selected within this area T（default 0.25 0.75 That’s the middle. 50%%）")
-    parser.add_argument("--min_count_each_side", type=int, default=100, help="L1-2 Valid threshold at least positive/Negative sample")
-    parser.add_argument("--out", type=Path, default=None, help="Output report Path (save output content that matches the terminal)）")
+                        help="Quantiles for candidate height boundaries.")
+    parser.add_argument("--min_count_each_side", type=int, default=100, help="Minimum support on each side of a split.")
+    parser.add_argument("--out", type=Path, default=None, help="Output file or directory.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -458,7 +417,7 @@ def main():
     if not chm_dir.is_dir():
         raise SystemExit(f"Directory does not exist: {chm_dir}")
 
-    # Collect all output lines, easy --out Write contents that match the terminal
+    # Keep a copy of the terminal output for --out.
     output_lines: List[str] = []
 
     def log(msg: str = "", end: str = "\n"):
@@ -468,10 +427,10 @@ def main():
 
     log("Loading CHM Datasets…")
     point_heights = collect_point_heights(chm_dir, max_pixels_per_file=args.max_pixels_per_file, seed=args.seed)
-    log(f"  Point height: {len(point_heights)} An elephant.")
+    log(f"  Point height: {len(point_heights)} pixels")
 
     roi_means = collect_roi_means(chm_dir, max_rois_per_file=args.max_rois_per_file, seed=args.seed)
-    log(f"  ROI Mean: {len(roi_means)} One.")
+    log(f"  ROI Mean: {len(roi_means)} samples")
 
     roi_medians = collect_roi_medians(
         chm_dir,
@@ -479,7 +438,7 @@ def main():
         max_rois_per_file=args.max_rois_per_file,
         seed=args.seed,
     )
-    log(f"  ROI median (L2-1 Window {ROI_SIZE_L2_1}×{ROI_SIZE_L2_1}): {len(roi_medians)} One.")
+    log(f"  ROI median (L2-1 Window {ROI_SIZE_L2_1}×{ROI_SIZE_L2_1}): {len(roi_medians)} samples")
 
     diffs = collect_height_differences(
         chm_dir,
@@ -488,21 +447,21 @@ def main():
         margin=EDGE_MARGIN,
         seed=args.seed,
     )
-    log(f"  Height: {len(diffs)} A point.")
+    log(f"  Height differences: {len(diffs)} pairs")
 
-    log("\n========== Absolute height compartment（L1-1 / L2-1）==========")
+    log("\n========== Absolute height bins (L1-1 / L2-1)==========")
     abs_result = analyze_absolute_bins(point_heights, roi_means)
     for name, data in [("Point height (L1-1)", abs_result["point"]), ("ROI Mean (L2-1)", abs_result["roi_mean"])]:
         if data is None:
             continue
         log(f"\n--- {name} ---")
         log(f"  Samples: {data['n']}")
-        log(f"  Bitwise (original): {data['percentiles_raw']}")
+        log(f"  Raw percentiles: {data['percentiles_raw']}")
         log(f"  Rounded boundary: {data['rounded_bounds']}")
-        log(f"  Inter-sections and counting: {list(zip(data['bins'], data['counts_per_bin']))}")
-        log(f"  Near the border.(<0.5m) Percentage: {data['frac_near_boundary']}")
+        log(f"  Bins and counts: {list(zip(data['bins'], data['counts_per_bin']))}")
+        log(f"  Fraction within 0.5 m of a boundary: {data['frac_near_boundary']}")
 
-    log("\n========== L2-1 MedianBox（ROI Median Agent Distribution + Explainable Integer Boundary）==========")
+    log("\n========== L2-1 regional medians==========")
     l2_1_median_result = analyze_l2_1_median_bins(
         roi_medians,
         roi_size=ROI_SIZE_L2_1,
@@ -513,28 +472,28 @@ def main():
     if "error" in l2_1_median_result:
         log(f"  {l2_1_median_result['error']}")
     else:
-        log(f"  Use ROI Dimensions (with L2-1 Unanimously.）: {l2_1_median_result['roi_size_pixels']}×{l2_1_median_result['roi_size_pixels']} pixel")
+        log(f"  Region dimensions in pixels: {l2_1_median_result['roi_size_pixels']}×{l2_1_median_result['roi_size_pixels']} pixel")
         log(f"  ROI Number of median samples: {l2_1_median_result['n_roi_medians']}")
         log(f"  Median distribution range [min, max]: {l2_1_median_result['overall_range']}")
         log(f"  Bitwise (25%/50%/75%/90%): {l2_1_median_result['percentile_25_50_75_90']}")
-        log("  Press 1m Long-range number of steps (left to right closed) (lo, hi]）：")
+        log("  1 m bins (low, high]")
         for item in l2_1_median_result["frequency_step_1m"]:
-            log(f"    {item['interval']}: {item['count']} One. ROI")
-        log("  Press 0.5m Long-range number of steps (left to right closed)）：")
+            log(f"    {item['interval']}: {item['count']} samples ROI")
+        log("  0.5 m bins (low, high]")
         for item in l2_1_median_result["frequency_step_0_5m"][: min(30, len(l2_1_median_result["frequency_step_0_5m"]))]:
-            log(f"    {item['interval']}: {item['count']} One. ROI")
+            log(f"    {item['interval']}: {item['count']} samples ROI")
         if len(l2_1_median_result["frequency_step_0_5m"]) > 30:
             log(f"    ... Total {len(l2_1_median_result['frequency_step_0_5m'])} Blocks")
         log(f"  Rounded box boundary: {l2_1_median_result['rounded_bounds']}")
-        log(f"  Inter-sections and counting: {list(zip(l2_1_median_result['bins'], l2_1_median_result['counts_per_bin']))}")
+        log(f"  Bins and counts: {list(zip(l2_1_median_result['bins'], l2_1_median_result['counts_per_bin']))}")
 
-    log("\n========== Difference Sub-Box（L1-4）==========")
+    log("\n========== Absolute height differences (L1-4)==========")
     diff_result = analyze_diff_bins(diffs, min_upper_first=0.5)
     if diff_result:
         log(f"  Point logarithm: {diff_result['n']}")
-        log(f"  Bitwise (original): {diff_result['percentiles_raw']}")
+        log(f"  Raw percentiles: {diff_result['percentiles_raw']}")
         log(f"  Rounded boundary: {diff_result['rounded_bounds']}")
-        log(f"  Inter-sections and counting: {list(zip(diff_result['bins'], diff_result['counts_per_bin']))}")
+        log(f"  Bins and counts: {list(zip(diff_result['bins'], diff_result['counts_per_bin']))}")
         log(f"  Percent of the border: {diff_result['frac_near_boundary']}")
     else:
         log("  No valid point to data")
@@ -555,24 +514,24 @@ def main():
     else:
         log(f"  Number of points: {l1_2_result['n_points']}")
         log(f"  Overall height range [min, max]: {l1_2_result['overall_height_range']}")
-        log("  Step in length 1 %1 %1 0 , and then left and right and closed. (0,1], (1,2], …）：")
+        log("  1 m bins (0, 1], (1, 2], ...")
         for item in l1_2_result["step1_interval_counts"]:
             log(f"    {item['interval']}: {item['count']} Points")
-        log(f"  Subject Distribution Division: {l1_2_result['main_distribution_quantiles']} (Avoid T ♪ Falling into the long tail ♪)")
-        log(f"  Altitude value for split: {l1_2_result['main_distribution_percentiles_values']}")
-        log(f"  Subject Distribution Candidate Range [T_min, T_max]: {l1_2_result['main_distribution_candidate_range']}")
+        log(f"  Central quantiles: {l1_2_result['main_distribution_quantiles']}")
+        log(f"  Quantile heights: {l1_2_result['main_distribution_percentiles_values']}")
+        log(f"  Candidate range [T_min, T_max]: {l1_2_result['main_distribution_candidate_range']}")
         log(f"  Samples falling in that range: {l1_2_result['frac_samples_in_main_range']}")
         log(f"  m_margin: {l1_2_result['m_margin']}")
         log(f"  List of valid integer thresholds: {l1_2_result['valid_T_list']}")
-        log(f"  Details of the threshold (Front 10 One.): {l1_2_result['valid_thresholds'][:10]}")
+        log(f"  Details of the threshold (Front 10 samples): {l1_2_result['valid_thresholds'][:10]}")
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with open(args.out, "w", encoding="utf-8") as f:
             f.writelines(output_lines)
-        log(f"\n Report written (consistency with terminal output)）: {args.out}")
+        log(f"\n Report saved: {args.out}")
     else:
-        log("\n（Use --out Paths can save end-consistency reports）")
+        log("\nUse --out to save the report.")
 
 
 if __name__ == "__main__":
